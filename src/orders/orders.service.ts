@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -15,9 +16,12 @@ import { ProductEntity } from '../products/product.entity';
 import { CreateOrderDto } from './dtos/create-order.dto';
 import { OrderStatus, PaymentMethod, PaymentStatus, roles } from '../utils/enums';
 import { User } from '../Users/user.entity';
+import { MailService } from '../mail/mail.service';
 
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     @InjectRepository(Order)
     private readonly orderRepo: Repository<Order>,
@@ -31,11 +35,14 @@ export class OrdersService {
     private readonly addressRepo: Repository<Address>,
     @InjectRepository(ProductEntity)
     private readonly productRepo: Repository<ProductEntity>,
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
     private readonly dataSource: DataSource,
+    private readonly mailService: MailService,
   ) {}
 
   async checkout(userId: number, dto: CreateOrderDto): Promise<Order> {
-    return this.dataSource.transaction(async (manager) => {
+    const savedOrder = await this.dataSource.transaction(async (manager) => {
       const address = await manager.findOne(Address, {
         where: { id: dto.addressId, user: { id: userId } },
       });
@@ -107,6 +114,23 @@ export class OrdersService {
 
       return savedOrder;
     });
+
+    const user = await this.userRepo.findOne({ where: { id: userId } });
+    if (user?.email) {
+      await this.mailService
+        .sendOrderConfirmation(user.email, {
+          id: savedOrder.id,
+          totalAmount: savedOrder.totalAmount,
+          itemCount: savedOrder.items?.length ?? 0,
+        })
+        .catch((err: unknown) =>
+          this.logger.warn(
+            `Failed to send order confirmation email for order #${savedOrder.id}: ${String(err)}`,
+          ),
+        );
+    }
+
+    return savedOrder;
   }
 
   async findUserOrders(userId: number): Promise<Order[]> {

@@ -176,8 +176,7 @@ export class AuthController {
    */
   @Post('/forget-pasword')
   async sendResetOtp(@Body() body: sendResetOTP): Promise<{ message: string }> {
-    const otp = await this.authService.generateOTPForUser(body.email, 'reset');
-    console.log(otp);
+    await this.authService.generateOTPForUser(body.email, 'reset');
     return { message: 'OTP sent to your email' };
   }
 

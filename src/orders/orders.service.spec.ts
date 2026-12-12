@@ -13,11 +13,15 @@ import { Cart } from '../cart/cart.entity';
 import { CartItem } from '../cart/cart-item.entity';
 import { Address } from '../addresses/address.entity';
 import { ProductEntity } from '../products/product.entity';
+import { User } from '../Users/user.entity';
+import { MailService } from '../mail/mail.service';
 import { OrderStatus, PaymentMethod, PaymentStatus, roles } from '../utils/enums';
 
 describe('OrdersService', () => {
   let service: OrdersService;
   let orderRepo: { find: jest.Mock; findOne: jest.Mock; save: jest.Mock };
+  let userRepo: { findOne: jest.Mock };
+  let mailService: { sendOrderConfirmation: jest.Mock };
   let manager: {
     findOne: jest.Mock;
     create: jest.Mock;
@@ -31,6 +35,12 @@ describe('OrdersService', () => {
       find: jest.fn(),
       findOne: jest.fn(),
       save: jest.fn(async (v) => v),
+    };
+    userRepo = {
+      findOne: jest.fn().mockResolvedValue({ id: 1, email: 'ali@example.com' }),
+    };
+    mailService = {
+      sendOrderConfirmation: jest.fn().mockResolvedValue(undefined),
     };
     manager = {
       findOne: jest.fn(),
@@ -52,7 +62,9 @@ describe('OrdersService', () => {
         { provide: getRepositoryToken(CartItem), useValue: emptyRepo },
         { provide: getRepositoryToken(Address), useValue: emptyRepo },
         { provide: getRepositoryToken(ProductEntity), useValue: emptyRepo },
+        { provide: getRepositoryToken(User), useValue: userRepo },
         { provide: DataSource, useValue: dataSource },
+        { provide: MailService, useValue: mailService },
       ],
     }).compile();
 
@@ -77,7 +89,7 @@ describe('OrdersService', () => {
     );
   });
 
-  it('creates order, decrements stock, snapshots prices, and clears cart', async () => {
+  it('creates order, decrements stock, snapshots prices, clears cart, and sends confirmation email', async () => {
     const address = {
       id: 2,
       recipientName: 'Ali',
@@ -112,6 +124,10 @@ describe('OrdersService', () => {
     expect(manager.delete).toHaveBeenCalledWith(CartItem, {
       cart: { id: 5 },
     });
+    expect(mailService.sendOrderConfirmation).toHaveBeenCalledWith(
+      'ali@example.com',
+      { id: 100, totalAmount: 1000, itemCount: 1 },
+    );
   });
 
   it('forbids viewing another user order unless admin or trader', async () => {

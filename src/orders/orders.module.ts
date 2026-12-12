@@ -6,6 +6,7 @@ import { Cart } from '../cart/cart.entity';
 import { CartItem } from '../cart/cart-item.entity';
 import { Address } from '../addresses/address.entity';
 import { ProductEntity } from '../products/product.entity';
+import { User } from '../Users/user.entity';
 import { OrdersService } from './orders.service';
 import { OrdersController } from './orders.controller';
 
@@ -18,6 +19,7 @@ import { OrdersController } from './orders.controller';
       CartItem,
       Address,
       ProductEntity,
+      User,
     ]),
   ],
   controllers: [OrdersController],

@@ -16,6 +16,7 @@ import { LoginDto } from './DTOs/login.dto';
 import { CreateUserDto } from '../Users/DTOs/create-user-dto';
 import { GoogleProfile } from '../utils/Interfaces/AuthRequest';
 import { randomInt } from 'crypto';
+import { MailService } from '../mail/mail.service';
 type OTPType = 'verify' | 'reset';
 
 @Injectable()
@@ -24,6 +25,7 @@ export class AuthService {
     @InjectRepository(auth) private readonly authRepository: Repository<auth>,
     private readonly configService: ConfigService,
     private readonly userService: UsersService,
+    private readonly mailService: MailService,
   ) {}
 
   public async generateRefreshToken(user: User): Promise<string> {
@@ -188,7 +190,6 @@ export class AuthService {
     type: OTPType,
   ): Promise<string> {
     const otp = randomInt(100000, 1000000).toString();
-    console.log(otp);
     const otpKey = `${type}:user:${email}`;
     const otpAttemptKey = `${type}_attempt:user:${email}`;
 
@@ -199,6 +200,12 @@ export class AuthService {
     await redisClient.set(otpAttemptKey, 0, {
       EX: 300,
     });
+
+    if (type === 'verify') {
+      await this.mailService.sendVerificationOtp(email, otp);
+    } else {
+      await this.mailService.sendPasswordResetOtp(email, otp);
+    }
 
     return otp;
   }
@@ -234,7 +241,6 @@ export class AuthService {
     type: OTPType = 'verify',
   ): Promise<string> {
     const otp = randomInt(1000000, 10000000).toString();
-    console.log(otp);
 
     const otpKey = `${type}:user:${email}`;
     const otpAttemptKey = `${type}_attempt:user:${email}`;
@@ -258,6 +264,12 @@ export class AuthService {
     await redisClient.set(otpResendKey, 0, {
       EX: 60,
     });
+
+    if (type === 'verify') {
+      await this.mailService.sendVerificationOtp(email, otp);
+    } else {
+      await this.mailService.sendPasswordResetOtp(email, otp);
+    }
 
     return otp;
   }
