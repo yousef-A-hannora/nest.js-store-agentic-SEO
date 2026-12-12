@@ -8,14 +8,16 @@ import {
   Patch,
   Delete,
   ParseIntPipe,
+  Query,
   UseInterceptors,
 } from '@nestjs/common';
 import { CreateProductDTO } from './dtos/create-product.dto';
 import { UpdateProductDTO } from './dtos/update-product.dto';
+import { QueryProductsDTO } from './dtos/query-products.dto';
 import { productService } from './products.service';
 import { ConfigService } from '@nestjs/config';
 import { ProductsCacheInterceptor } from '../utils/Interceptors/cashing.interceptor';
-// import { reviewsService } from '../Reviews/reviews.service';
+
 @Controller()
 export class ProductsController {
   /**
@@ -23,17 +25,19 @@ export class ProductsController {
    */
   constructor(
     private readonly productServiceInstance: productService,
-    // private readonly reviewsService: reviewsService,
     private readonly Conf: ConfigService,
   ) {}
+
   //get all products
   @Get('/api/products')
   @UseInterceptors(ProductsCacheInterceptor)
-  public getAllProducts() {
-    const products = this.productServiceInstance.getAll();
-    // const reviews = this.reviewsService.getAll();
-    // return { products,reviews };
-    return products;
+  public getAllProducts(@Query() query: QueryProductsDTO) {
+    return this.productServiceInstance.getAll(query);
+  }
+
+  @Get('/api/products/:id/reviews')
+  public getProductReviews(@Param('id', ParseIntPipe) id: number) {
+    return this.productServiceInstance.getProductReviews(id);
   }
 
   //get a single product by id

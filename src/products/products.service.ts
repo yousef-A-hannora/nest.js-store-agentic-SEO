@@ -1,42 +1,201 @@
-import { HttpException, Injectable } from '@nestjs/common';
+import { HttpException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { UpdateProductDTO } from './dtos/update-product.dto';
 import { CreateProductDTO } from './dtos/create-product.dto';
-import { Repository } from 'typeorm';
+import { QueryProductsDTO } from './dtos/query-products.dto';
 import { ProductEntity } from './product.entity';
-import { InjectRepository } from '@nestjs/typeorm';
+import { Category } from '../categories/category.entity';
+import { Review } from '../Reviews/reviews.entity';
 
 @Injectable()
 export class productService {
   constructor(
     @InjectRepository(ProductEntity)
     private readonly ProductsRepo: Repository<ProductEntity>,
+    @InjectRepository(Category)
+    private readonly categoryRepo: Repository<Category>,
+    @InjectRepository(Review)
+    private readonly reviewRepo: Repository<Review>,
   ) {}
 
-  public async getAll() {
-    return await this.ProductsRepo.find();
+  private slugify(text: string): string {
+    const base = text
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9\s-]/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-');
+    return `${base}-${Date.now().toString(36)}`;
+  }
+
+  public async getAll(query: QueryProductsDTO = {}) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const sortBy = query.sortBy ?? 'createdAt';
+    const sortOrder = query.sortOrder ?? 'DESC';
+
+    const qb = this.ProductsRepo.createQueryBuilder('product')
+      .leftJoinAndSelect('product.category', 'category')
+      .where('product.isActive = :isActive', { isActive: true });
+
+    if (query.search) {
+      qb.andWhere(
+        '(product.title ILIKE :search OR product.description ILIKE :search)',
+        { search: `%${query.search}%` },
+      );
+    }
+
+    if (query.categoryId !== undefined) {
+      qb.andWhere('category.id = :categoryId', {
+        categoryId: query.categoryId,
+      });
+    }
+
+    if (query.categorySlug) {
+      qb.andWhere('category.slug = :categorySlug', {
+        categorySlug: query.categorySlug,
+      });
+    }
+
+    if (query.minPrice !== undefined) {
+      qb.andWhere('product.price >= :minPrice', { minPrice: query.minPrice });
+    }
+
+    if (query.maxPrice !== undefined) {
+      qb.andWhere('product.price <= :maxPrice', { maxPrice: query.maxPrice });
+    }
+
+    if (query.inStock) {
+      qb.andWhere('product.stock > 0');
+    }
+
+    qb.orderBy(`product.${sortBy}`, sortOrder)
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [data, total] = await qb.getManyAndCount();
+    const totalPages = Math.ceil(total / limit) || 1;
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages,
+      },
+    };
   }
 
   public async getOneBy(id: number) {
-    const product = await this.ProductsRepo.findOne({ where: { id: id } });
+    const product = await this.ProductsRepo.findOne({
+      where: { id },
+      relations: { category: true },
+    });
     if (!product) {
       throw new HttpException('Product not found', 404);
     }
 
-    return product;
+    const reviews = await this.reviewRepo.find({
+      where: { product: { id } },
+    });
+    const reviewCount = reviews.length;
+    const averageRating =
+      reviewCount > 0
+        ? Number(
+            (
+              reviews.reduce((sum, r) => sum + Number(r.rating), 0) / reviewCount
+            ).toFixed(2),
+          )
+        : 0;
+
+    return {
+      ...product,
+      averageRating,
+      reviewCount,
+    };
+  }
+
+  public async getProductReviews(id: number) {
+    const product = await this.ProductsRepo.findOne({ where: { id } });
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+
+    const reviews = await this.reviewRepo.find({
+      where: { product: { id } },
+      relations: { user: true },
+      order: { createdAt: 'DESC' },
+    });
+
+    const reviewCount = reviews.length;
+    const averageRating =
+      reviewCount > 0
+        ? Number(
+            (
+              reviews.reduce((sum, r) => sum + Number(r.rating), 0) / reviewCount
+            ).toFixed(2),
+          )
+        : 0;
+
+    return {
+      productId: id,
+      averageRating,
+      reviewCount,
+      reviews,
+    };
   }
 
   public async create(createProductDTO: CreateProductDTO) {
-    const NewProduct = this.ProductsRepo.create(createProductDTO);
-    return await this.ProductsRepo.save(NewProduct);
+    const { categoryId, slug, ...rest } = createProductDTO;
+    let category: Category | null = null;
+
+    if (categoryId !== undefined) {
+      category = await this.categoryRepo.findOne({ where: { id: categoryId } });
+      if (!category) {
+        throw new NotFoundException('Category not found');
+      }
+    }
+
+    const newProduct = this.ProductsRepo.create({
+      ...rest,
+      slug: slug ?? this.slugify(createProductDTO.title),
+      category,
+    });
+    return await this.ProductsRepo.save(newProduct);
   }
 
   public async Update(UpdateProductDTO: UpdateProductDTO, id: number) {
-    await this.ProductsRepo.update(id, UpdateProductDTO);
+    const product = await this.ProductsRepo.findOne({
+      where: { id },
+      relations: { category: true },
+    });
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+
+    const { categoryId, ...rest } = UpdateProductDTO;
+    if (categoryId !== undefined) {
+      const category = await this.categoryRepo.findOne({
+        where: { id: categoryId },
+      });
+      if (!category) {
+        throw new NotFoundException('Category not found');
+      }
+      product.category = category;
+    }
+
+    Object.assign(product, rest);
+    await this.ProductsRepo.save(product);
     return { message: 'object updated' };
   }
 
   public async Delete(id: number) {
-    const product = await this.getOneBy(id);
+    const product = await this.ProductsRepo.findOne({ where: { id } });
+    if (!product) {
+      throw new HttpException('Product not found', 404);
+    }
     await this.ProductsRepo.remove(product);
 
     return { message: 'object deleted' };

@@ -20,6 +20,9 @@ import { Order } from './orders/order.entity';
 import { OrderItem } from './orders/order-item.entity';
 import { PaymentsModule } from './payments/payments.module';
 import { Payment } from './payments/payment.entity';
+import { CategoriesModule } from './categories/categories.module';
+import { Category } from './categories/category.entity';
+import { UploadsModule } from './uploads/uploads.module';
 
 @Module({
   imports: [
@@ -31,6 +34,8 @@ import { Payment } from './payments/payment.entity';
     CartModule,
     OrdersModule,
     PaymentsModule,
+    CategoriesModule,
+    UploadsModule,
     ConfigModule.forRoot({
       envFilePath: '.env',
       isGlobal: true,
@@ -55,6 +60,7 @@ import { Payment } from './payments/payment.entity';
         Order,
         OrderItem,
         Payment,
+        Category,
       ],
     }),
   ],

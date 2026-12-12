@@ -1,13 +1,19 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { ProductsController } from './products.controller';
 import { productService } from './products.service';
 import { ReviewsModule } from '../Reviews/reviews.module';
 import { ProductEntity } from './product.entity';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { Category } from '../categories/category.entity';
+import { Review } from '../Reviews/reviews.entity';
 
 @Module({
   controllers: [ProductsController],
   providers: [productService],
-  imports: [ReviewsModule, TypeOrmModule.forFeature([ProductEntity])],
+  imports: [
+    ReviewsModule,
+    TypeOrmModule.forFeature([ProductEntity, Category, Review]),
+  ],
+  exports: [productService],
 })
 export class productsModule {}
