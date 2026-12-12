@@ -31,8 +31,7 @@ describe('SeoAgentService', () => {
 
   beforeEach(async () => {
     configValues = {
-      LLM_API_KEY: 'test-llm-key',
-      LLM_MODEL: 'gpt-4o-mini',
+      OPENROUTER_API_KEY: 'test-or-key',
       OPENSEO_API_KEY: 'test-openseo-key',
       OPENSEO_MCP_URL: 'https://app.openseo.so/mcp',
       OPENSEO_MAX_COST_USD: '0.10',
@@ -86,8 +85,8 @@ describe('SeoAgentService', () => {
     const status = service.getStatus();
     expect(status).toEqual({
       llmConfigured: true,
-      llmModel: 'gpt-4o-mini',
-      llmBaseUrl: null,
+      llmModel: 'nvidia/nemotron-3-ultra-550b-a55b:free',
+      llmBaseUrl: 'https://openrouter.ai/api/v1',
       openSeoConfigured: true,
       openSeoUrl: 'https://app.openseo.so/mcp',
       mcpServerConfigured: true,
@@ -108,6 +107,7 @@ describe('SeoAgentService', () => {
   });
 
   it('throws ServiceUnavailableException when LLM API key is missing', async () => {
+    configValues.OPENROUTER_API_KEY = undefined;
     configValues.LLM_API_KEY = undefined;
     configValues.OPENAI_API_KEY = undefined;
     productsSvc.getOneBy.mockResolvedValue({

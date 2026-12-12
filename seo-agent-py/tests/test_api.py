@@ -11,14 +11,13 @@ def test_fastapi_health_status_auth_and_optimize():
     settings = Settings(
         _env_file=None,
         openrouter_api_key="or-test-key",
-        openrouter_model="openrouter/free",
         seo_agent_api_key="secret-agent-key",
     )
     agent = PythonSeoAgent(settings=settings)
     agent.optimize_product = AsyncMock(
         return_value={
             "product_id": 1,
-            "model_used": "openrouter/free",
+            "model_used": "nvidia/nemotron-3-ultra-550b-a55b:free",
             "dry_run": True,
             "applied": False,
             "summary": "Preview ready",
@@ -34,7 +33,10 @@ def test_fastapi_health_status_auth_and_optimize():
 
     status_res = client.get("/status", headers={"x-agent-api-key": "secret-agent-key"})
     assert status_res.status_code == 200
-    assert status_res.json()["openrouter_model"] == "openrouter/free"
+    assert (
+        status_res.json()["openrouter_model"]
+        == "nvidia/nemotron-3-ultra-550b-a55b:free"
+    )
 
     opt_res = client.post(
         "/optimize/1",

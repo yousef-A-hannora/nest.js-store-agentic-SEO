@@ -37,11 +37,15 @@ export class SeoAgentService {
 
   getStatus() {
     const llmKey =
+      this.configService.get<string>('OPENROUTER_API_KEY') ||
       this.configService.get<string>('LLM_API_KEY') ||
       this.configService.get<string>('OPENAI_API_KEY');
     const llmModel =
-      this.configService.get<string>('LLM_MODEL') || 'gpt-4o-mini';
-    const llmBaseUrl = this.configService.get<string>('LLM_BASE_URL') || null;
+      this.configService.get<string>('LLM_MODEL') ||
+      'nvidia/nemotron-3-ultra-550b-a55b:free';
+    const llmBaseUrl =
+      this.configService.get<string>('LLM_BASE_URL') ||
+      'https://openrouter.ai/api/v1';
     const maxCostUsd = Number(
       this.configService.get<string>('OPENSEO_MAX_COST_USD') || 0.1,
     );
@@ -61,22 +65,41 @@ export class SeoAgentService {
 
   protected buildChatModel(): ChatOpenAI {
     const apiKey =
+      this.configService.get<string>('OPENROUTER_API_KEY') ||
       this.configService.get<string>('LLM_API_KEY') ||
       this.configService.get<string>('OPENAI_API_KEY');
     if (!apiKey) {
       throw new ServiceUnavailableException(
-        'LLM_API_KEY or OPENAI_API_KEY is not configured',
+        'OPENROUTER_API_KEY, LLM_API_KEY, or OPENAI_API_KEY is not configured',
       );
     }
 
-    const model = this.configService.get<string>('LLM_MODEL') || 'gpt-4o-mini';
-    const baseURL = this.configService.get<string>('LLM_BASE_URL');
+    const model =
+      this.configService.get<string>('LLM_MODEL') ||
+      'nvidia/nemotron-3-ultra-550b-a55b:free';
+    const baseURL =
+      this.configService.get<string>('LLM_BASE_URL') ||
+      'https://openrouter.ai/api/v1';
+    const siteUrl =
+      this.configService.get<string>('SITE_URL') ||
+      this.configService.get<string>('FRONTEND_URL') ||
+      'http://localhost:3001';
 
     return new ChatOpenAI({
       apiKey,
       model,
       temperature: 0.2,
-      ...(baseURL ? { configuration: { baseURL } } : {}),
+      configuration: {
+        baseURL,
+        ...(baseURL.includes('openrouter.ai')
+          ? {
+              defaultHeaders: {
+                'HTTP-Referer': siteUrl,
+                'X-Title': 'NestJS Store SEO Agent',
+              },
+            }
+          : {}),
+      },
     });
   }
 

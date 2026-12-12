@@ -31,3 +31,17 @@ def is_rate_limit_error(exc: Exception) -> bool:
         return True
     message = str(exc).lower()
     return "429" in message or "rate limit" in message or "rate_limit" in message
+
+
+def is_fallback_recoverable_error(exc: Exception) -> bool:
+    """Detect transient/availability errors (429/404/502/503) for free model fallback."""
+    if is_rate_limit_error(exc):
+        return True
+    status_code = getattr(exc, "status_code", None)
+    if status_code in (404, 502, 503):
+        return True
+    message = str(exc).lower()
+    return any(
+        token in message
+        for token in ("503", "502", "overloaded", "no endpoints", "unavailable")
+    )

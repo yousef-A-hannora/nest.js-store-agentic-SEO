@@ -11,7 +11,11 @@ from seo_agent.agent import (
     PythonSeoAgent,
 )
 from seo_agent.config import Settings
-from seo_agent.llm import build_openrouter_llm, is_rate_limit_error
+from seo_agent.llm import (
+    build_openrouter_llm,
+    is_fallback_recoverable_error,
+    is_rate_limit_error,
+)
 from seo_agent.mcp_clients import LoadedMcpBundle
 
 
@@ -77,16 +81,14 @@ def _make_mock_store_tools(
     ]
 
 
-def test_settings_defaults_to_openrouter_free_and_deduplicates_candidates():
-    settings = Settings(
-        _env_file=None,
-        openrouter_model="openrouter/free",
-        openrouter_fallback_models="openrouter/free, meta-llama/llama-3.3-70b-instruct:free, openrouter/free",
-    )
-    assert settings.openrouter_model == "openrouter/free"
+def test_settings_defaults_to_nvidia_free_brain_and_deduplicates_candidates():
+    settings = Settings(_env_file=None)
+    assert settings.openrouter_model == "nvidia/nemotron-3-ultra-550b-a55b:free"
     assert settings.candidate_models == [
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "nvidia/nemotron-3.5-super-vl:free",
+        "nvidia/nemotron-3-nano-30b-a3b:free",
         "openrouter/free",
-        "meta-llama/llama-3.3-70b-instruct:free",
     ]
 
 
@@ -98,23 +100,22 @@ def test_build_openrouter_llm_requires_api_key_and_sets_base_url():
     configured = Settings(
         _env_file=None,
         openrouter_api_key="or-test-key",
-        openrouter_model="openrouter/free",
     )
     llm = build_openrouter_llm(configured)
-    assert llm.model_name == "openrouter/free"
+    assert llm.model_name == "nvidia/nemotron-3-ultra-550b-a55b:free"
     assert str(llm.openai_api_base) == "https://openrouter.ai/api/v1"
 
 
-def test_is_rate_limit_error_detects_429():
+def test_error_classifiers_detect_429_and_503():
     assert is_rate_limit_error(RuntimeError("Error code: 429 - Rate limit exceeded"))
-    assert not is_rate_limit_error(ValueError("Invalid input"))
+    assert is_fallback_recoverable_error(RuntimeError("503 Model overloaded"))
+    assert not is_fallback_recoverable_error(ValueError("Invalid input"))
 
 
 async def test_optimize_product_dry_run_does_not_mutate_store():
     settings = Settings(
         _env_file=None,
         openrouter_api_key="or-test-key",
-        openrouter_model="openrouter/free",
     )
     update_spy = AsyncMock(return_value=json.dumps({"id": 2, "seoStatus": "optimized"}))
     bundle = LoadedMcpBundle(
@@ -139,17 +140,15 @@ async def test_optimize_product_dry_run_does_not_mutate_store():
 
     assert res["dry_run"] is True
     assert res["applied"] is False
-    assert res["model_used"] == "openrouter/free"
+    assert res["model_used"] == "nvidia/nemotron-3-ultra-550b-a55b:free"
     assert res["proposed_changes"]["metaTitle"] == "Wireless Mouse - Ergonomic Silent"
     update_spy.assert_not_awaited()
 
 
-async def test_optimize_product_live_and_fallback_on_429():
+async def test_optimize_product_live_and_fallback_across_nvidia_free_models():
     settings = Settings(
         _env_file=None,
         openrouter_api_key="or-test-key",
-        openrouter_model="openrouter/free",
-        openrouter_fallback_models="nvidia/nemotron-3-nano-30b-a3b:free",
     )
     update_spy = AsyncMock(return_value=json.dumps({"id": 3, "seoStatus": "optimized"}))
     bundle = LoadedMcpBundle(
@@ -165,18 +164,24 @@ async def test_optimize_product_live_and_fallback_on_429():
         attempts.append(model.model_name)
         if len(attempts) == 1:
             raise RuntimeError("429 Rate limit reached")
+        if len(attempts) == 2:
+            raise RuntimeError("503 Service unavailable")
         update_tool = next(t for t in tools if t.name == "update_product_seo")
         await update_tool.ainvoke(
             {"productId": 3, "metaTitle": "Mechanical Keyboard - Tactile RGB"}
         )
-        return "Applied with fallback free model."
+        return "Applied with fallback NVIDIA free model."
 
     with patch.object(agent, "_invoke_agent", side_effect=fake_invoke):
         res = await agent.optimize_product(
             3, OptimizeProductRequest(dry_run=False, force=True), bundle=bundle
         )
 
-    assert attempts == ["openrouter/free", "nvidia/nemotron-3-nano-30b-a3b:free"]
+    assert attempts == [
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "nvidia/nemotron-3.5-super-vl:free",
+        "nvidia/nemotron-3-nano-30b-a3b:free",
+    ]
     assert res["model_used"] == "nvidia/nemotron-3-nano-30b-a3b:free"
     assert res["applied"] is True
     update_spy.assert_awaited_once()
@@ -203,7 +208,7 @@ async def test_optimize_batch_skips_locked_and_respects_limit():
         "optimize_product",
         new=AsyncMock(
             return_value={
-                "model_used": "openrouter/free",
+                "model_used": "nvidia/nemotron-3-ultra-550b-a55b:free",
                 "applied": False,
                 "summary": "Done",
             }

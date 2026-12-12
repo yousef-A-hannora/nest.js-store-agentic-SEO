@@ -8,7 +8,7 @@ from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
 
 from .config import Settings
-from .llm import build_openrouter_llm, is_rate_limit_error
+from .llm import build_openrouter_llm, is_fallback_recoverable_error
 from .mcp_clients import LoadedMcpBundle, McpToolLoader
 
 logger = logging.getLogger(__name__)
@@ -233,10 +233,11 @@ class PythonSeoAgent:
                 }
             except Exception as exc:
                 last_error = exc
-                if is_rate_limit_error(exc):
+                if is_fallback_recoverable_error(exc):
                     logger.warning(
-                        "OpenRouter free model %s hit rate limit; trying next fallback.",
+                        "OpenRouter free model %s failed (%s); trying next fallback.",
                         model_name,
+                        exc,
                     )
                     continue
                 raise

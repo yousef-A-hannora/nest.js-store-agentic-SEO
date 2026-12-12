@@ -12,8 +12,12 @@ class Settings(BaseSettings):
 
     openrouter_api_key: str | None = None
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
-    openrouter_model: str = "openrouter/free"
-    openrouter_fallback_models: str = "openrouter/free"
+    openrouter_model: str = "nvidia/nemotron-3-ultra-550b-a55b:free"
+    openrouter_fallback_models: str = (
+        "nvidia/nemotron-3.5-super-vl:free,"
+        "nvidia/nemotron-3-nano-30b-a3b:free,"
+        "openrouter/free"
+    )
     openrouter_site_url: str = "http://localhost:3001"
     openrouter_app_name: str = "NestJS Store SEO Agent"
 

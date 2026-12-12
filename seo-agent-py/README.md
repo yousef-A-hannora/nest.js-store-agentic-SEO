@@ -1,6 +1,6 @@
-# Python LangChain SEO Agent (OpenRouter Free Models + OpenSEO)
+# Python LangChain SEO Agent (OpenRouter Free NVIDIA Nemotron + OpenSEO)
 
-Standalone Python SEO agent powered by **LangChain**, **OpenRouter free models** (`openrouter/free` with automatic 429 fallback), the **NestJS Store MCP server** (`/mcp`), and **OpenSEO MCP** (`https://app.openseo.so/mcp`).
+Standalone Python SEO agent powered by **LangChain** and **OpenRouter's free NVIDIA Nemotron models** (`nvidia/nemotron-3-ultra-550b-a55b:free` as the primary brain with automatic fallback across `nvidia/nemotron-3.5-super-vl:free`, `nvidia/nemotron-3-nano-30b-a3b:free`, and `openrouter/free`), connected to the **NestJS Store MCP server** (`/mcp`) and **OpenSEO MCP** (`https://app.openseo.so/mcp`).
 
 ## Setup
 
@@ -12,8 +12,8 @@ Copy-Item .env.example .env
 ```
 
 Edit `.env` and fill in:
-- `OPENROUTER_API_KEY` (required; defaults to `OPENROUTER_MODEL=openrouter/free`, which automatically routes to free tool-capable models)
-- `OPENROUTER_FALLBACK_MODELS` (comma-separated fallback free models, e.g. `openrouter/free,nvidia/nemotron-3-nano-30b-a3b:free`)
+- `OPENROUTER_API_KEY` (required; defaults to `OPENROUTER_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free`)
+- `OPENROUTER_FALLBACK_MODELS` (defaults to `nvidia/nemotron-3.5-super-vl:free,nvidia/nemotron-3-nano-30b-a3b:free,openrouter/free`)
 - `STORE_MCP_URL` & `STORE_MCP_API_KEY` (matching `MCP_API_KEY` in NestJS `.env`)
 - `OPENSEO_API_KEY` (optional; if omitted, the agent runs with Store MCP tools only)
 
