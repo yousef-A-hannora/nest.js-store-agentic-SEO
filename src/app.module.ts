@@ -27,6 +27,8 @@ import { UploadsModule } from './uploads/uploads.module';
 import { MailModule } from './mail/mail.module';
 import { SeoModule } from './seo/seo.module';
 import { SlugRedirect } from './seo/slug-redirect.entity';
+import { McpModule } from './mcp/mcp.module';
+import { SeoAgentModule } from './seo-agent/seo-agent.module';
 
 @Module({
   imports: [
@@ -47,6 +49,8 @@ import { SlugRedirect } from './seo/slug-redirect.entity';
     CategoriesModule,
     UploadsModule,
     SeoModule,
+    McpModule,
+    SeoAgentModule,
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
