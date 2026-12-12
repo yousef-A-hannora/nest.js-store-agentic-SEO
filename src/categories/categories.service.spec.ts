@@ -18,8 +18,10 @@ describe('CategoriesService', () => {
     repo = {
       find: jest.fn(),
       findOne: jest.fn(),
-      create: jest.fn((v) => v),
-      save: jest.fn(async (v) => ({ id: 1, ...v })),
+      create: jest.fn(<T>(v: T) => v),
+      save: jest.fn(<T extends object>(v: T) =>
+        Promise.resolve({ id: 1, ...v }),
+      ),
       remove: jest.fn(),
     };
 

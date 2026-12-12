@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 import {
   Body,
   Controller,
@@ -9,15 +7,14 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { UsersService } from './Users.service';
-// import { CreateUserDto } from './DTOs/create-user-dto';
 import { UpdateUserDTO } from './DTOs/update-user-dto';
 import { authGuardJWT } from '../auth/guards/auth.guard';
-import * as bcrypt from 'bcrypt';
 import { Roles } from '../auth/decorators/user-role.decorator';
 import { roles } from '../utils/enums';
 import { rolesGuard } from '../auth/guards/auth-roles.guard';
 import { currentUser } from './decorators/current-user.decorator';
 import type { JWTPayload } from './decorators/current-user.decorator';
+
 @Controller()
 export class UsersController {
   constructor(private readonly userService: UsersService) {}
@@ -56,9 +53,6 @@ export class UsersController {
     @currentUser() payload: JWTPayload,
   ) {
     const id = payload.Id;
-    if (body.password) {
-      body.password = await bcrypt.hash(body.password, 10);
-    }
     return await this.userService.update(body, id);
   }
 
@@ -66,8 +60,8 @@ export class UsersController {
   @Delete('/api/users')
   public async deleteUser(@currentUser() payload: JWTPayload) {
     const id = payload.Id;
-    const user = await this.userService.delete(id);
-    if (user.isDeleted) {
+    const { alreadyDeleted } = await this.userService.delete(id);
+    if (alreadyDeleted) {
       return { message: 'This user is already deleted' };
     }
     return { message: 'User deleted successfully' };

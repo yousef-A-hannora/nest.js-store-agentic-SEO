@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-call */
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
@@ -97,6 +95,12 @@ export class AuthService {
     if (!user) {
       throw new HttpException(
         'Invalid email or password',
+        HttpStatus.UNAUTHORIZED,
+      );
+    }
+    if (user.isDeleted) {
+      throw new HttpException(
+        'Account has been deleted',
         HttpStatus.UNAUTHORIZED,
       );
     }
@@ -240,7 +244,7 @@ export class AuthService {
     email: string,
     type: OTPType = 'verify',
   ): Promise<string> {
-    const otp = randomInt(1000000, 10000000).toString();
+    const otp = randomInt(100000, 1000000).toString();
 
     const otpKey = `${type}:user:${email}`;
     const otpAttemptKey = `${type}_attempt:user:${email}`;
@@ -291,7 +295,7 @@ export class AuthService {
       ) || 15 * 60; // Default to 15 minutes if not set
 
     const accessToken = JWT.sign(payload, secret, { expiresIn });
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+
     return accessToken;
   }
 
@@ -320,7 +324,12 @@ export class AuthService {
       token,
       secretToken?.refreshToken || '',
     );
-    if (IsMatch && secretToken?.expiresAt > new Date() && !secretToken.revoked)
+    if (
+      IsMatch &&
+      secretToken?.expiresAt > new Date() &&
+      !secretToken.revoked &&
+      !secretToken.user?.isDeleted
+    )
       return [true, secretToken];
     return [false, null];
   }

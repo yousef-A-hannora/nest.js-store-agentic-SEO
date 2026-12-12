@@ -15,7 +15,12 @@ import { Address } from '../addresses/address.entity';
 import { ProductEntity } from '../products/product.entity';
 import { User } from '../Users/user.entity';
 import { MailService } from '../mail/mail.service';
-import { OrderStatus, PaymentMethod, PaymentStatus, roles } from '../utils/enums';
+import {
+  OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
+  roles,
+} from '../utils/enums';
 
 describe('OrdersService', () => {
   let service: OrdersService;
@@ -34,7 +39,7 @@ describe('OrdersService', () => {
     orderRepo = {
       find: jest.fn(),
       findOne: jest.fn(),
-      save: jest.fn(async (v) => v),
+      save: jest.fn(<T>(v: T) => Promise.resolve(v)),
     };
     userRepo = {
       findOne: jest.fn().mockResolvedValue({ id: 1, email: 'ali@example.com' }),
@@ -44,12 +49,16 @@ describe('OrdersService', () => {
     };
     manager = {
       findOne: jest.fn(),
-      create: jest.fn((_entity, data) => data),
-      save: jest.fn(async (_entity, data) => ({ id: 100, ...data })),
+      create: jest.fn(<T>(_entity: unknown, data: T) => data),
+      save: jest.fn(<T extends object>(_entity: unknown, data: T) =>
+        Promise.resolve({ id: 100, ...data }),
+      ),
       delete: jest.fn(),
     };
     dataSource = {
-      transaction: jest.fn(async (cb) => cb(manager)),
+      transaction: jest.fn((cb: (m: typeof manager) => Promise<unknown>) =>
+        cb(manager),
+      ),
     };
 
     const emptyRepo = {};
@@ -106,9 +115,7 @@ describe('OrdersService', () => {
       items: [{ id: 1, product, quantity: 2 }],
     };
 
-    manager.findOne
-      .mockResolvedValueOnce(address)
-      .mockResolvedValueOnce(cart);
+    manager.findOne.mockResolvedValueOnce(address).mockResolvedValueOnce(cart);
 
     const order = await service.checkout(1, {
       addressId: 2,

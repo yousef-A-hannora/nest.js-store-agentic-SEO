@@ -1,17 +1,21 @@
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as nodemailer from 'nodemailer';
+import type { Transporter } from 'nodemailer';
 import { MailService } from './mail.service';
 
 describe('MailService', () => {
   let service: MailService;
-  let sendMailMock: jest.Mock;
+  let sendMailMock: jest.Mock<
+    Promise<{ messageId: string }>,
+    [{ to: string; subject: string; text: string; html: string }]
+  >;
 
   beforeEach(async () => {
-    sendMailMock = jest.fn().mockResolvedValue({ messageId: 'msg-1' });
+    sendMailMock = jest.fn(() => Promise.resolve({ messageId: 'msg-1' }));
     jest
       .spyOn(nodemailer, 'createTransport')
-      .mockReturnValue({ sendMail: sendMailMock } as any);
+      .mockReturnValue({ sendMail: sendMailMock } as unknown as Transporter);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -37,9 +41,10 @@ describe('MailService', () => {
       expect.objectContaining({
         to: 'user@example.com',
         subject: 'Verify your email address',
-        text: expect.stringContaining('123456'),
       }),
     );
+    const payload = sendMailMock.mock.calls[0][0] as { text: string };
+    expect(payload.text).toContain('123456');
   });
 
   it('sends password reset OTP email', async () => {
@@ -49,9 +54,10 @@ describe('MailService', () => {
       expect.objectContaining({
         to: 'user@example.com',
         subject: 'Password Reset OTP',
-        text: expect.stringContaining('654321'),
       }),
     );
+    const payload = sendMailMock.mock.calls[0][0] as { text: string };
+    expect(payload.text).toContain('654321');
   });
 
   it('sends order confirmation email', async () => {
@@ -65,8 +71,9 @@ describe('MailService', () => {
       expect.objectContaining({
         to: 'buyer@example.com',
         subject: 'Order #42 Confirmation',
-        text: expect.stringContaining('$199.50'),
       }),
     );
+    const payload = sendMailMock.mock.calls[0][0] as { text: string };
+    expect(payload.text).toContain('$199.50');
   });
 });

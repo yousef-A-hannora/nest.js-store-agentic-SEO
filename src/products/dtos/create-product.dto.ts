@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-call */
 import {
   IsArray,
   IsBoolean,
@@ -24,10 +23,6 @@ export class CreateProductDTO {
   @IsNumber()
   @IsPositive()
   price: number;
-
-  @IsNumber()
-  @IsNotEmpty()
-  userId: number;
 
   @IsOptional()
   @IsInt()

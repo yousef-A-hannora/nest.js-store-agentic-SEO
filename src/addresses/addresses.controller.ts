@@ -35,10 +35,7 @@ export class AddressesController {
   }
 
   @Post()
-  create(
-    @Body() dto: CreateAddressDto,
-    @currentUser() payload: JWTPayload,
-  ) {
+  create(@Body() dto: CreateAddressDto, @currentUser() payload: JWTPayload) {
     return this.addressesService.create(payload.Id, dto);
   }
 

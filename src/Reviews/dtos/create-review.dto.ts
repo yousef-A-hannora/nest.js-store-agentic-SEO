@@ -1,8 +1,18 @@
-import { IsNotEmpty, IsNumber, IsString, Length } from 'class-validator';
+import {
+  IsInt,
+  IsNotEmpty,
+  IsNumber,
+  IsString,
+  Length,
+  Max,
+  Min,
+} from 'class-validator';
 
 export class CreateReviewDTO {
   @IsNotEmpty()
   @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(1)
+  @Max(5)
   rating: number;
 
   @IsNotEmpty()
@@ -11,10 +21,7 @@ export class CreateReviewDTO {
   comment: string;
 
   @IsNotEmpty()
-  @IsNumber()
-  userId: number;
-
-  @IsNotEmpty()
-  @IsNumber()
+  @IsInt()
+  @Min(1)
   productId: number;
 }

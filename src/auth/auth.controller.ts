@@ -155,7 +155,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async logoutAll(
     @Req() request: Request,
-    @Res() res: Response,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<{ message: string }> {
     if (!request.cookies.refreshtoken) {
       throw new HttpException('You need to log in first', 401);
@@ -174,7 +174,7 @@ export class AuthController {
   /**
    * Send a password reset OTP.
    */
-  @Post('/forget-pasword')
+  @Post('/forgot-password')
   async sendResetOtp(@Body() body: sendResetOTP): Promise<{ message: string }> {
     await this.authService.generateOTPForUser(body.email, 'reset');
     return { message: 'OTP sent to your email' };
@@ -189,13 +189,14 @@ export class AuthController {
     body: verifyOTP,
     @Res({ passthrough: true }) response: Response,
   ): Promise<{ result: string }> {
+    const otpType = body.type ?? 'verify';
     const success = await this.authService.verifyOTP(
       body.email,
       body.otp,
-      body.type ?? 'verify',
+      otpType,
     );
 
-    if (success && body.type === 'verify') {
+    if (success && otpType === 'verify') {
       try {
         const signupData = await this.authService.restoreSignupSession(
           body.email,
@@ -225,7 +226,7 @@ export class AuthController {
         throw new HttpException('something went wrong, try login again', 500);
       }
     }
-    if (success && body.type === 'reset') {
+    if (success && otpType === 'reset') {
       const resetToken = await this.authService.issueResetToken(body.email);
       return { result: resetToken };
     }

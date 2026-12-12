@@ -27,10 +27,7 @@ export class CartController {
   }
 
   @Post('items')
-  addItem(
-    @Body() dto: AddCartItemDto,
-    @currentUser() payload: JWTPayload,
-  ) {
+  addItem(@Body() dto: AddCartItemDto, @currentUser() payload: JWTPayload) {
     return this.cartService.addItem(payload.Id, dto);
   }
 

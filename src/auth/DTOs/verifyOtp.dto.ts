@@ -1,4 +1,4 @@
-import { IsEmail, IsEnum, IsNumber, IsString, Max } from 'class-validator';
+import { IsEmail, IsEnum, IsNumber, IsString, Max, Min } from 'class-validator';
 
 enum otpType {
   verify = 'verify',
@@ -11,7 +11,8 @@ export class verifyOTP {
   email: string;
 
   @IsNumber()
-  @Max(10000000)
+  @Min(100000)
+  @Max(999999)
   otp: number;
 
   @IsEnum(otpType)

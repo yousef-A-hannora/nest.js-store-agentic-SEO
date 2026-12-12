@@ -1,10 +1,12 @@
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { productService } from './products.service';
 import { ProductEntity } from './product.entity';
 import { Category } from '../categories/category.entity';
 import { Review } from '../Reviews/reviews.entity';
+import { roles } from '../utils/enums';
+import * as redisUtils from '../utils/redis';
 
 describe('productService', () => {
   let service: productService;
@@ -26,6 +28,7 @@ describe('productService', () => {
   };
   let categoryRepo: { findOne: jest.Mock };
   let reviewRepo: { find: jest.Mock };
+  let invalidateSpy: jest.SpyInstance;
 
   beforeEach(async () => {
     qb = {
@@ -40,12 +43,17 @@ describe('productService', () => {
     productRepo = {
       createQueryBuilder: jest.fn(() => qb),
       findOne: jest.fn(),
-      create: jest.fn((v) => v),
-      save: jest.fn(async (v) => ({ id: 1, ...v })),
+      create: jest.fn(<T>(v: T) => v),
+      save: jest.fn(<T extends object>(v: T) =>
+        Promise.resolve({ id: 1, ...v }),
+      ),
       remove: jest.fn(),
     };
     categoryRepo = { findOne: jest.fn() };
     reviewRepo = { find: jest.fn() };
+    invalidateSpy = jest
+      .spyOn(redisUtils, 'invalidateCacheByPrefix')
+      .mockResolvedValue(undefined);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -57,6 +65,10 @@ describe('productService', () => {
     }).compile();
 
     service = module.get(productService);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('filters, sorts, and paginates products', async () => {
@@ -107,17 +119,62 @@ describe('productService', () => {
     expect(reviews.reviews).toHaveLength(2);
   });
 
+  it('attaches creator and invalidates product cache on create', async () => {
+    const created = await service.create(
+      {
+        title: 'Keyboard',
+        description: 'Mechanical',
+        price: 99,
+      },
+      7,
+    );
+
+    expect(created.creator).toEqual({ id: 7 });
+    expect(invalidateSpy).toHaveBeenCalledWith('products:');
+  });
+
   it('throws NotFoundException when creating product with invalid categoryId', async () => {
     categoryRepo.findOne.mockResolvedValue(null);
 
     await expect(
-      service.create({
-        title: 'Keyboard',
-        description: 'Mechanical',
-        price: 99,
-        userId: 1,
-        categoryId: 999,
-      }),
+      service.create(
+        {
+          title: 'Keyboard',
+          description: 'Mechanical',
+          price: 99,
+          categoryId: 999,
+        },
+        7,
+      ),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  it('enforces trader ownership on update/delete and allows admin override', async () => {
+    const product = { id: 3, title: 'Desk', creator: { id: 20 } };
+    productRepo.findOne.mockResolvedValue(product);
+
+    await expect(
+      service.Update({ title: 'Updated Desk' }, 3, {
+        Id: 99,
+        role: roles.TRADER,
+        profileCompleted: true,
+      }),
+    ).rejects.toThrow(ForbiddenException);
+
+    await expect(
+      service.Delete(3, {
+        Id: 99,
+        role: roles.TRADER,
+        profileCompleted: true,
+      }),
+    ).rejects.toThrow(ForbiddenException);
+
+    const deleted = await service.Delete(3, {
+      Id: 1,
+      role: roles.ADMIN,
+      profileCompleted: true,
+    });
+    expect(deleted).toEqual({ message: 'object deleted' });
+    expect(invalidateSpy).toHaveBeenCalledWith('products:');
   });
 });

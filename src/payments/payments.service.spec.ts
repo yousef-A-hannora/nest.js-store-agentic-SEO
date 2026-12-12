@@ -25,12 +25,14 @@ describe('PaymentsService', () => {
   beforeEach(async () => {
     paymentRepo = {
       findOne: jest.fn(),
-      create: jest.fn((v) => v),
-      save: jest.fn(async (v) => ({ id: 1, ...v })),
+      create: jest.fn(<T>(v: T) => v),
+      save: jest.fn(<T extends object>(v: T) =>
+        Promise.resolve({ id: 1, ...v }),
+      ),
     };
     orderRepo = {
       findOne: jest.fn(),
-      save: jest.fn(async (v) => v),
+      save: jest.fn(<T>(v: T) => Promise.resolve(v)),
     };
     configService = { get: jest.fn() };
 
@@ -71,9 +73,9 @@ describe('PaymentsService', () => {
       user: { id: 5 },
     });
 
-    await expect(
-      service.confirmPayment(1, 5, roles.CUSTOMER),
-    ).rejects.toThrow(ForbiddenException);
+    await expect(service.confirmPayment(1, 5, roles.CUSTOMER)).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 
   it('confirms card payment and marks order as PAID', async () => {

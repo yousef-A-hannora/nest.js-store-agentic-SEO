@@ -15,6 +15,7 @@ export class UsersService {
 
   public async getAll() {
     return await this.userRepository.find({
+      where: { isDeleted: false },
       relations: { product: true, review: true },
     });
   }
@@ -62,7 +63,7 @@ export class UsersService {
   }
 
   public async update(dto: UpdateUserDTO, id: number): Promise<User> {
-    if (dto.password) {
+    if ((dto as { password?: string }).password) {
       throw new HttpException(
         'Password and userType cannot be updated',
         HttpStatus.BAD_REQUEST,
@@ -146,14 +147,18 @@ export class UsersService {
     return this.userRepository.save(user);
   }
 
-  public async delete(id: number): Promise<User> {
-    const updatedUser = await this.userRepository.preload({
-      id,
-      isDeleted: true,
-    });
-    if (!updatedUser) {
+  public async delete(
+    id: number,
+  ): Promise<{ user: User; alreadyDeleted: boolean }> {
+    const user = await this.userRepository.findOneBy({ id });
+    if (!user) {
       throw new HttpException('User not found', HttpStatus.NOT_FOUND);
     }
-    return this.userRepository.save(updatedUser);
+    if (user.isDeleted) {
+      return { user, alreadyDeleted: true };
+    }
+    user.isDeleted = true;
+    const saved = await this.userRepository.save(user);
+    return { user: saved, alreadyDeleted: false };
   }
 }

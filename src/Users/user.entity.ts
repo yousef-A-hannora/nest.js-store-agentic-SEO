@@ -70,7 +70,6 @@ export class User {
   @OneToMany(() => ProductEntity, (product) => product.creator)
   product: ProductEntity[];
 
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-return
   @OneToMany(() => auth, (auth) => auth.user)
   auth: auth[];
 }

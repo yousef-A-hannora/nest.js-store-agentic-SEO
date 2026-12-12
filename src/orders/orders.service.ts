@@ -14,7 +14,12 @@ import { CartItem } from '../cart/cart-item.entity';
 import { Address } from '../addresses/address.entity';
 import { ProductEntity } from '../products/product.entity';
 import { CreateOrderDto } from './dtos/create-order.dto';
-import { OrderStatus, PaymentMethod, PaymentStatus, roles } from '../utils/enums';
+import {
+  OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
+  roles,
+} from '../utils/enums';
 import { User } from '../Users/user.entity';
 import { MailService } from '../mail/mail.service';
 
@@ -65,7 +70,9 @@ export class OrdersService {
       for (const cartItem of cart.items) {
         const product = cartItem.product;
         if (!product) {
-          throw new BadRequestException('Product in cart is no longer available');
+          throw new BadRequestException(
+            'Product in cart is no longer available',
+          );
         }
         if (product.stock < cartItem.quantity) {
           throw new BadRequestException(

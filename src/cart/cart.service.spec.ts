@@ -21,13 +21,15 @@ describe('CartService', () => {
   beforeEach(async () => {
     cartRepo = {
       findOne: jest.fn(),
-      create: jest.fn((v) => v),
-      save: jest.fn(async (v) => ({ id: 10, ...v })),
+      create: jest.fn(<T>(v: T) => v),
+      save: jest.fn(<T extends object>(v: T) =>
+        Promise.resolve({ id: 10, ...v }),
+      ),
     };
     cartItemRepo = {
       findOne: jest.fn(),
-      create: jest.fn((v) => v),
-      save: jest.fn(async (v) => v),
+      create: jest.fn(<T>(v: T) => v),
+      save: jest.fn(<T>(v: T) => Promise.resolve(v)),
       remove: jest.fn(),
       delete: jest.fn(),
     };

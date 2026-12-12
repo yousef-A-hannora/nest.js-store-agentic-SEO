@@ -32,7 +32,10 @@ export class PaymentsService {
     private readonly configService: ConfigService,
   ) {}
 
-  async initiatePayment(userId: number, dto: CreatePaymentDto): Promise<Payment> {
+  async initiatePayment(
+    userId: number,
+    dto: CreatePaymentDto,
+  ): Promise<Payment> {
     const order = await this.orderRepo.findOne({
       where: { id: dto.orderId },
       relations: { user: true },
@@ -132,7 +135,9 @@ export class PaymentsService {
       );
     }
     if (!isPrivileged && payment.user?.id !== userId) {
-      throw new ForbiddenException('You do not have permission to confirm this payment');
+      throw new ForbiddenException(
+        'You do not have permission to confirm this payment',
+      );
     }
 
     if (dto.transactionRef) {
@@ -169,7 +174,9 @@ export class PaymentsService {
       relations: { order: true },
     });
     if (!payment) {
-      throw new NotFoundException('Payment not found for transaction reference');
+      throw new NotFoundException(
+        'Payment not found for transaction reference',
+      );
     }
 
     payment.status = dto.status;

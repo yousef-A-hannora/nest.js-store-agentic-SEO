@@ -1,4 +1,9 @@
-import { HttpException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  HttpException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UpdateProductDTO } from './dtos/update-product.dto';
@@ -7,6 +12,10 @@ import { QueryProductsDTO } from './dtos/query-products.dto';
 import { ProductEntity } from './product.entity';
 import { Category } from '../categories/category.entity';
 import { Review } from '../Reviews/reviews.entity';
+import { User } from '../Users/user.entity';
+import { roles } from '../utils/enums';
+import type { JWTPayload } from '../Users/decorators/current-user.decorator';
+import { invalidateCacheByPrefix } from '../utils/redis';
 
 @Injectable()
 export class productService {
@@ -27,6 +36,14 @@ export class productService {
       .replace(/\s+/g, '-')
       .replace(/-+/g, '-');
     return `${base}-${Date.now().toString(36)}`;
+  }
+
+  private assertOwnershipOrAdmin(product: ProductEntity, user: JWTPayload) {
+    if (user.role !== roles.ADMIN && product.creator?.id !== user.Id) {
+      throw new ForbiddenException(
+        'You do not have permission to modify this product',
+      );
+    }
   }
 
   public async getAll(query: QueryProductsDTO = {}) {
@@ -105,7 +122,8 @@ export class productService {
       reviewCount > 0
         ? Number(
             (
-              reviews.reduce((sum, r) => sum + Number(r.rating), 0) / reviewCount
+              reviews.reduce((sum, r) => sum + Number(r.rating), 0) /
+              reviewCount
             ).toFixed(2),
           )
         : 0;
@@ -134,7 +152,8 @@ export class productService {
       reviewCount > 0
         ? Number(
             (
-              reviews.reduce((sum, r) => sum + Number(r.rating), 0) / reviewCount
+              reviews.reduce((sum, r) => sum + Number(r.rating), 0) /
+              reviewCount
             ).toFixed(2),
           )
         : 0;
@@ -147,7 +166,7 @@ export class productService {
     };
   }
 
-  public async create(createProductDTO: CreateProductDTO) {
+  public async create(createProductDTO: CreateProductDTO, userId: number) {
     const { categoryId, slug, ...rest } = createProductDTO;
     let category: Category | null = null;
 
@@ -162,18 +181,26 @@ export class productService {
       ...rest,
       slug: slug ?? this.slugify(createProductDTO.title),
       category,
+      creator: { id: userId } as User,
     });
-    return await this.ProductsRepo.save(newProduct);
+    const saved = await this.ProductsRepo.save(newProduct);
+    await invalidateCacheByPrefix('products:');
+    return saved;
   }
 
-  public async Update(UpdateProductDTO: UpdateProductDTO, id: number) {
+  public async Update(
+    UpdateProductDTO: UpdateProductDTO,
+    id: number,
+    user: JWTPayload,
+  ) {
     const product = await this.ProductsRepo.findOne({
       where: { id },
-      relations: { category: true },
+      relations: { category: true, creator: true },
     });
     if (!product) {
       throw new NotFoundException('Product not found');
     }
+    this.assertOwnershipOrAdmin(product, user);
 
     const { categoryId, ...rest } = UpdateProductDTO;
     if (categoryId !== undefined) {
@@ -188,15 +215,22 @@ export class productService {
 
     Object.assign(product, rest);
     await this.ProductsRepo.save(product);
+    await invalidateCacheByPrefix('products:');
     return { message: 'object updated' };
   }
 
-  public async Delete(id: number) {
-    const product = await this.ProductsRepo.findOne({ where: { id } });
+  public async Delete(id: number, user: JWTPayload) {
+    const product = await this.ProductsRepo.findOne({
+      where: { id },
+      relations: { creator: true },
+    });
     if (!product) {
       throw new HttpException('Product not found', 404);
     }
+    this.assertOwnershipOrAdmin(product, user);
+
     await this.ProductsRepo.remove(product);
+    await invalidateCacheByPrefix('products:');
 
     return { message: 'object deleted' };
   }
