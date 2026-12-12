@@ -41,6 +41,11 @@ export class ProductsController {
     return this.productServiceInstance.getAll(query);
   }
 
+  @Get('/api/products/slug/:slug')
+  public getProductBySlug(@Param('slug') slug: string) {
+    return this.productServiceInstance.getOneBySlug(slug);
+  }
+
   @Get('/api/products/:id/reviews')
   public getProductReviews(@Param('id', ParseIntPipe) id: number) {
     return this.productServiceInstance.getProductReviews(id);

@@ -16,6 +16,7 @@ import { User } from '../Users/user.entity';
 import { roles } from '../utils/enums';
 import type { JWTPayload } from '../Users/decorators/current-user.decorator';
 import { invalidateCacheByPrefix } from '../utils/redis';
+import { SeoService } from '../seo/seo.service';
 
 @Injectable()
 export class productService {
@@ -26,16 +27,38 @@ export class productService {
     private readonly categoryRepo: Repository<Category>,
     @InjectRepository(Review)
     private readonly reviewRepo: Repository<Review>,
+    private readonly seoService: SeoService,
   ) {}
 
-  private slugify(text: string): string {
-    const base = text
+  private toSlug(text: string): string {
+    const clean = text
       .toLowerCase()
       .trim()
       .replace(/[^a-z0-9\s-]/g, '')
       .replace(/\s+/g, '-')
-      .replace(/-+/g, '-');
-    return `${base}-${Date.now().toString(36)}`;
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+    return clean || 'product';
+  }
+
+  private async generateUniqueSlug(
+    input: string,
+    excludeProductId?: number,
+  ): Promise<string> {
+    const base = this.toSlug(input);
+    let candidate = base;
+    let counter = 2;
+
+    while (true) {
+      const existing = await this.ProductsRepo.findOne({
+        where: { slug: candidate },
+      });
+      if (!existing || existing.id === excludeProductId) {
+        return candidate;
+      }
+      candidate = `${base}-${counter}`;
+      counter += 1;
+    }
   }
 
   private assertOwnershipOrAdmin(product: ProductEntity, user: JWTPayload) {
@@ -44,6 +67,33 @@ export class productService {
         'You do not have permission to modify this product',
       );
     }
+  }
+
+  private async formatProductWithSeo(product: ProductEntity) {
+    const reviews = await this.reviewRepo.find({
+      where: { product: { id: product.id } },
+    });
+    const reviewCount = reviews.length;
+    const averageRating =
+      reviewCount > 0
+        ? Number(
+            (
+              reviews.reduce((sum, r) => sum + Number(r.rating), 0) /
+              reviewCount
+            ).toFixed(2),
+          )
+        : 0;
+
+    return {
+      ...product,
+      averageRating,
+      reviewCount,
+      seo: this.seoService.buildProductSeoMetadata(product),
+      structuredData: this.seoService.buildProductStructuredData(product, {
+        averageRating,
+        reviewCount,
+      }),
+    };
   }
 
   public async getAll(query: QueryProductsDTO = {}) {
@@ -108,31 +158,25 @@ export class productService {
   public async getOneBy(id: number) {
     const product = await this.ProductsRepo.findOne({
       where: { id },
-      relations: { category: true },
+      relations: { category: { parent: true } },
     });
     if (!product) {
       throw new HttpException('Product not found', 404);
     }
 
-    const reviews = await this.reviewRepo.find({
-      where: { product: { id } },
-    });
-    const reviewCount = reviews.length;
-    const averageRating =
-      reviewCount > 0
-        ? Number(
-            (
-              reviews.reduce((sum, r) => sum + Number(r.rating), 0) /
-              reviewCount
-            ).toFixed(2),
-          )
-        : 0;
+    return this.formatProductWithSeo(product);
+  }
 
-    return {
-      ...product,
-      averageRating,
-      reviewCount,
-    };
+  public async getOneBySlug(slug: string) {
+    const product = await this.ProductsRepo.findOne({
+      where: { slug },
+      relations: { category: { parent: true } },
+    });
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+
+    return this.formatProductWithSeo(product);
   }
 
   public async getProductReviews(id: number) {
@@ -177,9 +221,13 @@ export class productService {
       }
     }
 
+    const resolvedSlug = await this.generateUniqueSlug(
+      slug ?? createProductDTO.title,
+    );
+
     const newProduct = this.ProductsRepo.create({
       ...rest,
-      slug: slug ?? this.slugify(createProductDTO.title),
+      slug: resolvedSlug,
       category,
       creator: { id: userId } as User,
     });
@@ -202,7 +250,7 @@ export class productService {
     }
     this.assertOwnershipOrAdmin(product, user);
 
-    const { categoryId, ...rest } = UpdateProductDTO;
+    const { categoryId, slug, ...rest } = UpdateProductDTO;
     if (categoryId !== undefined) {
       const category = await this.categoryRepo.findOne({
         where: { id: categoryId },
@@ -211,6 +259,10 @@ export class productService {
         throw new NotFoundException('Category not found');
       }
       product.category = category;
+    }
+
+    if (slug !== undefined) {
+      product.slug = await this.generateUniqueSlug(slug, id);
     }
 
     Object.assign(product, rest);

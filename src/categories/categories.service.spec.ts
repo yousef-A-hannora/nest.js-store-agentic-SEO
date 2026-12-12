@@ -1,4 +1,8 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { CategoriesService } from './categories.service';
@@ -35,10 +39,28 @@ describe('CategoriesService', () => {
     service = module.get(CategoriesService);
   });
 
-  it('auto-generates slug from category name on create', async () => {
-    const result = await service.create({ name: 'Consumer Electronics!' });
+  it('auto-generates slug from category name and stores SEO fields on create', async () => {
+    const parent = { id: 10, name: 'Tech', slug: 'tech' };
+    repo.findOne.mockResolvedValue(parent);
+
+    const result = await service.create({
+      name: 'Consumer Electronics!',
+      metaTitle: 'Best Electronics',
+      parentId: 10,
+    });
+
     expect(result.slug).toBe('consumer-electronics');
+    expect(result.metaTitle).toBe('Best Electronics');
+    expect(result.parent).toEqual(parent);
     expect(repo.save).toHaveBeenCalled();
+  });
+
+  it('prevents setting a category as its own parent', async () => {
+    repo.findOne.mockResolvedValue({ id: 5, name: 'Audio', slug: 'audio' });
+
+    await expect(service.update(5, { parentId: 5 })).rejects.toThrow(
+      BadRequestException,
+    );
   });
 
   it('throws ConflictException on duplicate name or slug', async () => {

@@ -24,3 +24,9 @@ export enum PaymentStatus {
   FAILED = 'failed',
   REFUNDED = 'refunded',
 }
+
+export enum ProductCondition {
+  NEW = 'NewCondition',
+  REFURBISHED = 'RefurbishedCondition',
+  USED = 'UsedCondition',
+}

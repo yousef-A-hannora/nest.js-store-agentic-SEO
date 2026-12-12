@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -26,11 +27,17 @@ export class CategoriesService {
   }
 
   async findAll(): Promise<Category[]> {
-    return this.categoryRepo.find({ order: { name: 'ASC' } });
+    return this.categoryRepo.find({
+      relations: { parent: true },
+      order: { name: 'ASC' },
+    });
   }
 
   async findOne(id: number): Promise<Category> {
-    const category = await this.categoryRepo.findOne({ where: { id } });
+    const category = await this.categoryRepo.findOne({
+      where: { id },
+      relations: { parent: true },
+    });
     if (!category) {
       throw new NotFoundException('Category not found');
     }
@@ -38,7 +45,10 @@ export class CategoriesService {
   }
 
   async findBySlug(slug: string): Promise<Category> {
-    const category = await this.categoryRepo.findOne({ where: { slug } });
+    const category = await this.categoryRepo.findOne({
+      where: { slug },
+      relations: { parent: true },
+    });
     if (!category) {
       throw new NotFoundException('Category not found');
     }
@@ -47,10 +57,24 @@ export class CategoriesService {
 
   async create(dto: CreateCategoryDto): Promise<Category> {
     const slug = dto.slug ? this.slugify(dto.slug) : this.slugify(dto.name);
+    let parent: Category | null = null;
+
+    if (dto.parentId !== undefined) {
+      parent = await this.categoryRepo.findOne({ where: { id: dto.parentId } });
+      if (!parent) {
+        throw new NotFoundException('Parent category not found');
+      }
+    }
+
     const category = this.categoryRepo.create({
       name: dto.name,
       slug,
       description: dto.description ?? null,
+      metaTitle: dto.metaTitle ?? null,
+      metaDescription: dto.metaDescription ?? null,
+      ogImage: dto.ogImage ?? null,
+      robots: dto.robots ?? 'index, follow',
+      parent,
     });
 
     try {
@@ -75,6 +99,30 @@ export class CategoriesService {
     }
     if (dto.description !== undefined) {
       category.description = dto.description;
+    }
+    if (dto.metaTitle !== undefined) {
+      category.metaTitle = dto.metaTitle;
+    }
+    if (dto.metaDescription !== undefined) {
+      category.metaDescription = dto.metaDescription;
+    }
+    if (dto.ogImage !== undefined) {
+      category.ogImage = dto.ogImage;
+    }
+    if (dto.robots !== undefined) {
+      category.robots = dto.robots;
+    }
+    if (dto.parentId !== undefined) {
+      if (dto.parentId === id) {
+        throw new BadRequestException('Category cannot be its own parent');
+      }
+      const parent = await this.categoryRepo.findOne({
+        where: { id: dto.parentId },
+      });
+      if (!parent) {
+        throw new NotFoundException('Parent category not found');
+      }
+      category.parent = parent;
     }
 
     try {

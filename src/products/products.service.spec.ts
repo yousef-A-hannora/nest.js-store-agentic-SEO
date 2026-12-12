@@ -7,6 +7,7 @@ import { Category } from '../categories/category.entity';
 import { Review } from '../Reviews/reviews.entity';
 import { roles } from '../utils/enums';
 import * as redisUtils from '../utils/redis';
+import { SeoService } from '../seo/seo.service';
 
 describe('productService', () => {
   let service: productService;
@@ -28,6 +29,10 @@ describe('productService', () => {
   };
   let categoryRepo: { findOne: jest.Mock };
   let reviewRepo: { find: jest.Mock };
+  let seoService: {
+    buildProductSeoMetadata: jest.Mock;
+    buildProductStructuredData: jest.Mock;
+  };
   let invalidateSpy: jest.SpyInstance;
 
   beforeEach(async () => {
@@ -51,6 +56,15 @@ describe('productService', () => {
     };
     categoryRepo = { findOne: jest.fn() };
     reviewRepo = { find: jest.fn() };
+    seoService = {
+      buildProductSeoMetadata: jest.fn().mockReturnValue({
+        title: 'SEO Title',
+        canonicalUrl: 'https://store.example.com/products/mouse',
+      }),
+      buildProductStructuredData: jest.fn().mockReturnValue({
+        product: { '@type': 'Product' },
+      }),
+    };
     invalidateSpy = jest
       .spyOn(redisUtils, 'invalidateCacheByPrefix')
       .mockResolvedValue(undefined);
@@ -61,6 +75,7 @@ describe('productService', () => {
         { provide: getRepositoryToken(ProductEntity), useValue: productRepo },
         { provide: getRepositoryToken(Category), useValue: categoryRepo },
         { provide: getRepositoryToken(Review), useValue: reviewRepo },
+        { provide: SeoService, useValue: seoService },
       ],
     }).compile();
 
@@ -98,10 +113,11 @@ describe('productService', () => {
     });
   });
 
-  it('computes averageRating and reviewCount for a product', async () => {
+  it('computes averageRating, reviewCount, seo, and structuredData on getOneBy and getOneBySlug', async () => {
     productRepo.findOne.mockResolvedValue({
       id: 2,
       title: 'Mouse',
+      slug: 'mouse',
       price: 25,
     });
     reviewRepo.find.mockResolvedValue([
@@ -112,6 +128,12 @@ describe('productService', () => {
     const product = await service.getOneBy(2);
     expect(product.reviewCount).toBe(2);
     expect(product.averageRating).toBe(4.5);
+    expect(product.seo).toBeDefined();
+    expect(product.structuredData).toBeDefined();
+
+    const bySlug = await service.getOneBySlug('mouse');
+    expect(bySlug.slug).toBe('mouse');
+    expect(seoService.buildProductSeoMetadata).toHaveBeenCalled();
 
     const reviews = await service.getProductReviews(2);
     expect(reviews.productId).toBe(2);
@@ -119,18 +141,32 @@ describe('productService', () => {
     expect(reviews.reviews).toHaveLength(2);
   });
 
-  it('attaches creator and invalidates product cache on create', async () => {
-    const created = await service.create(
+  it('generates clean unique slug without timestamp and suffixes collisions', async () => {
+    productRepo.findOne.mockResolvedValueOnce(null);
+    const first = await service.create(
       {
-        title: 'Keyboard',
+        title: 'Wireless Keyboard',
         description: 'Mechanical',
         price: 99,
       },
       7,
     );
-
-    expect(created.creator).toEqual({ id: 7 });
+    expect(first.slug).toBe('wireless-keyboard');
+    expect(first.creator).toEqual({ id: 7 });
     expect(invalidateSpy).toHaveBeenCalledWith('products:');
+
+    productRepo.findOne
+      .mockResolvedValueOnce({ id: 1, slug: 'wireless-keyboard' })
+      .mockResolvedValueOnce(null);
+    const second = await service.create(
+      {
+        title: 'Wireless Keyboard',
+        description: 'Mechanical v2',
+        price: 109,
+      },
+      7,
+    );
+    expect(second.slug).toBe('wireless-keyboard-2');
   });
 
   it('throws NotFoundException when creating product with invalid categoryId', async () => {
