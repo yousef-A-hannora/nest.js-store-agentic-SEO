@@ -11,7 +11,7 @@ import {
 import { Review } from '../Reviews/reviews.entity';
 import { User } from '../Users/user.entity';
 import { Category } from '../categories/category.entity';
-import { ProductCondition } from '../utils/enums';
+import { ProductCondition, SeoStatus } from '../utils/enums';
 import type { ProductFaq, ProductImage } from '../seo/seo.types';
 
 @Entity({ name: 'products' })
@@ -121,6 +121,43 @@ export class ProductEntity {
 
   @Column({ type: 'varchar', length: 500, nullable: true })
   ogImage: string | null;
+
+  @Column({
+    type: 'enum',
+    enum: SeoStatus,
+    default: SeoStatus.PENDING,
+  })
+  seoStatus: SeoStatus;
+
+  @Column({ type: 'timestamp', nullable: true })
+  seoLastOptimizedAt: Date | null;
+
+  @Column({ type: 'int', nullable: true })
+  seoScore: number | null;
+
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  seoAuditNotes: string[];
+
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  targetLocale: string | null;
+
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  targetCountry: string | null;
+
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  highlights: string[];
+
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  useCases: string[];
+
+  @Column({ type: 'varchar', length: 140, nullable: true })
+  h1Title: string | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  priceValidUntil: Date | null;
+
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  relatedProductIds: number[];
 
   @CreateDateColumn()
   createdAt: Date;

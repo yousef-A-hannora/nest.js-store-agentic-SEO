@@ -1,10 +1,17 @@
-import { Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { ProductEntity } from '../products/product.entity';
 import { Category } from '../categories/category.entity';
-import { ProductCondition } from '../utils/enums';
+import { SlugRedirect } from './slug-redirect.entity';
+import { ProductCondition, SeoStatus } from '../utils/enums';
+import { invalidateCacheByPrefix } from '../utils/redis';
+import { UpdateProductSeoDto } from './dtos/update-product-seo.dto';
 import type { ResolvedProductSeo, SitemapEntry } from './seo.types';
 
 @Injectable()
@@ -14,6 +21,8 @@ export class SeoService {
     private readonly productRepo: Repository<ProductEntity>,
     @InjectRepository(Category)
     private readonly categoryRepo: Repository<Category>,
+    @InjectRepository(SlugRedirect)
+    private readonly redirectRepo: Repository<SlugRedirect>,
     private readonly configService: ConfigService,
   ) {}
 
@@ -23,6 +32,17 @@ export class SeoService {
       this.configService.get<string>('FRONTEND_URL') ||
       'http://localhost:3001';
     return raw.replace(/\/+$/, '');
+  }
+
+  private toSlug(text: string): string {
+    const clean = text
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9\s-]/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+    return clean || 'product';
   }
 
   private escapeXml(value: string): string {
@@ -101,6 +121,24 @@ export class SeoService {
       }
     }
 
+    const offer: Record<string, unknown> = {
+      '@type': 'Offer',
+      url: productUrl,
+      priceCurrency: product.currency || 'USD',
+      price: Number(product.price),
+      availability:
+        product.stock > 0
+          ? 'https://schema.org/InStock'
+          : 'https://schema.org/OutOfStock',
+      itemCondition: `https://schema.org/${product.condition || ProductCondition.NEW}`,
+    };
+
+    if (product.priceValidUntil) {
+      offer.priceValidUntil = new Date(product.priceValidUntil)
+        .toISOString()
+        .split('T')[0];
+    }
+
     const productSchema: Record<string, unknown> = {
       '@context': 'https://schema.org',
       '@type': 'Product',
@@ -108,17 +146,7 @@ export class SeoService {
       description: product.shortDescription || product.description,
       url: productUrl,
       image: imageUrls,
-      offers: {
-        '@type': 'Offer',
-        url: productUrl,
-        priceCurrency: product.currency || 'USD',
-        price: Number(product.price),
-        availability:
-          product.stock > 0
-            ? 'https://schema.org/InStock'
-            : 'https://schema.org/OutOfStock',
-        itemCondition: `https://schema.org/${product.condition || ProductCondition.NEW}`,
-      },
+      offers: offer,
     };
 
     if (product.sku) {
@@ -202,6 +230,227 @@ export class SeoService {
     }
 
     return result;
+  }
+
+  calculateSeoScore(product: ProductEntity): {
+    score: number;
+    issues: string[];
+  } {
+    let score = 0;
+    const issues: string[] = [];
+
+    const metaTitleLen = product.metaTitle?.trim().length ?? 0;
+    if (metaTitleLen >= 30 && metaTitleLen <= 70) {
+      score += 10;
+    } else {
+      issues.push('metaTitle should be 30-70 characters');
+    }
+
+    const metaDescLen = product.metaDescription?.trim().length ?? 0;
+    if (metaDescLen >= 100 && metaDescLen <= 170) {
+      score += 10;
+    } else {
+      issues.push('metaDescription should be 100-170 characters');
+    }
+
+    if (product.slug && !/\d{10,}/.test(product.slug)) {
+      score += 10;
+    } else {
+      issues.push('slug is missing or contains raw timestamp');
+    }
+
+    if (product.focusKeyword?.trim()) {
+      score += 10;
+    } else {
+      issues.push('focusKeyword is missing');
+    }
+
+    if (product.brand?.trim()) {
+      score += 10;
+    } else {
+      issues.push('brand is missing');
+    }
+
+    if (product.thumbnailUrl?.trim() && product.thumbnailAlt?.trim()) {
+      score += 10;
+    } else {
+      issues.push('thumbnailUrl and thumbnailAlt are required');
+    }
+
+    const hasValidImages =
+      Array.isArray(product.images) &&
+      product.images.length > 0 &&
+      product.images.every((img) => Boolean(img?.url && img?.alt?.trim()));
+    if (hasValidImages) {
+      score += 10;
+    } else {
+      issues.push('gallery images with alt text are missing');
+    }
+
+    if (product.shortDescription?.trim()) {
+      score += 10;
+    } else {
+      issues.push('shortDescription is missing');
+    }
+
+    if (
+      (Array.isArray(product.highlights) && product.highlights.length > 0) ||
+      (Array.isArray(product.useCases) && product.useCases.length > 0)
+    ) {
+      score += 10;
+    } else {
+      issues.push('highlights or useCases are missing for AI visibility');
+    }
+
+    const hasSpecs =
+      product.specifications && Object.keys(product.specifications).length > 0;
+    if ((Array.isArray(product.faqs) && product.faqs.length > 0) || hasSpecs) {
+      score += 10;
+    } else {
+      issues.push('faqs or specifications are missing');
+    }
+
+    return { score, issues };
+  }
+
+  async recordSlugRedirect(
+    oldSlug: string,
+    newSlug: string,
+    entityType = 'product',
+  ): Promise<void> {
+    if (!oldSlug || oldSlug === newSlug) {
+      return;
+    }
+
+    await this.redirectRepo.update(
+      { entityType, newSlug: oldSlug },
+      { newSlug },
+    );
+
+    await this.redirectRepo.delete({ entityType, oldSlug: newSlug });
+
+    const existing = await this.redirectRepo.findOne({
+      where: { entityType, oldSlug },
+    });
+    if (existing) {
+      existing.newSlug = newSlug;
+      existing.statusCode = 301;
+      await this.redirectRepo.save(existing);
+      return;
+    }
+
+    const redirect = this.redirectRepo.create({
+      entityType,
+      oldSlug,
+      newSlug,
+      statusCode: 301,
+    });
+    await this.redirectRepo.save(redirect);
+  }
+
+  async findRedirectOrNull(
+    oldSlug: string,
+    entityType = 'product',
+  ): Promise<SlugRedirect | null> {
+    return this.redirectRepo.findOne({ where: { entityType, oldSlug } });
+  }
+
+  async findRedirect(
+    oldSlug: string,
+    entityType = 'product',
+  ): Promise<SlugRedirect> {
+    const redirect = await this.findRedirectOrNull(oldSlug, entityType);
+    if (!redirect) {
+      throw new NotFoundException('Redirect not found');
+    }
+    return redirect;
+  }
+
+  async auditProducts(status?: SeoStatus) {
+    const where = status
+      ? { isActive: true, seoStatus: status }
+      : { isActive: true };
+    const products = await this.productRepo.find({
+      where,
+      order: { updatedAt: 'DESC' },
+    });
+
+    const items = products.map((product) => {
+      const audit = this.calculateSeoScore(product);
+      return {
+        id: product.id,
+        title: product.title,
+        slug: product.slug,
+        seoStatus: product.seoStatus,
+        seoLastOptimizedAt: product.seoLastOptimizedAt,
+        targetLocale: product.targetLocale,
+        targetCountry: product.targetCountry,
+        score: audit.score,
+        issues: audit.issues,
+      };
+    });
+
+    return {
+      total: items.length,
+      items,
+    };
+  }
+
+  async updateProductSeo(productId: number, dto: UpdateProductSeoDto) {
+    const product = await this.productRepo.findOne({
+      where: { id: productId },
+      relations: { category: { parent: true } },
+    });
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+
+    if (product.seoStatus === SeoStatus.LOCKED && !dto.force) {
+      throw new ConflictException(
+        'Product SEO is locked. Pass force=true to override.',
+      );
+    }
+
+    const { force: _force, slug, priceValidUntil, ...rest } = dto;
+    void _force;
+
+    if (slug !== undefined && slug !== product.slug) {
+      const normalizedSlug = this.toSlug(slug);
+      const conflict = await this.productRepo.findOne({
+        where: { slug: normalizedSlug, id: Not(productId) },
+      });
+      if (conflict) {
+        throw new ConflictException('Slug is already in use');
+      }
+      if (product.slug && product.slug !== normalizedSlug) {
+        await this.recordSlugRedirect(product.slug, normalizedSlug);
+      }
+      product.slug = normalizedSlug;
+    }
+
+    Object.assign(product, rest);
+
+    if (priceValidUntil !== undefined) {
+      product.priceValidUntil = new Date(priceValidUntil);
+    }
+
+    const audit = this.calculateSeoScore(product);
+    product.seoScore = dto.seoScore ?? audit.score;
+    product.seoAuditNotes = dto.seoAuditNotes ?? audit.issues;
+    product.seoLastOptimizedAt = new Date();
+    product.seoStatus = dto.seoStatus ?? SeoStatus.OPTIMIZED;
+
+    const saved = await this.productRepo.save(product);
+    await invalidateCacheByPrefix('products:');
+
+    return {
+      ...saved,
+      seo: this.buildProductSeoMetadata(saved),
+      structuredData: this.buildProductStructuredData(saved, {
+        averageRating: 0,
+        reviewCount: 0,
+      }),
+    };
   }
 
   async getSitemapEntries(): Promise<SitemapEntry[]> {

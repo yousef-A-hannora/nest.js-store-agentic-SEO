@@ -7,6 +7,7 @@ import { ProductEntity } from './product.entity';
 import { Category } from '../categories/category.entity';
 import { Review } from '../Reviews/reviews.entity';
 import { SeoModule } from '../seo/seo.module';
+import { SlugRedirect } from '../seo/slug-redirect.entity';
 
 @Module({
   controllers: [ProductsController],
@@ -14,7 +15,7 @@ import { SeoModule } from '../seo/seo.module';
   imports: [
     ReviewsModule,
     SeoModule,
-    TypeOrmModule.forFeature([ProductEntity, Category, Review]),
+    TypeOrmModule.forFeature([ProductEntity, Category, Review, SlugRedirect]),
   ],
   exports: [productService],
 })

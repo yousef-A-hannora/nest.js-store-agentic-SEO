@@ -30,3 +30,10 @@ export enum ProductCondition {
   REFURBISHED = 'RefurbishedCondition',
   USED = 'UsedCondition',
 }
+
+export enum SeoStatus {
+  PENDING = 'pending',
+  OPTIMIZED = 'optimized',
+  NEEDS_REVIEW = 'needs_review',
+  LOCKED = 'locked',
+}

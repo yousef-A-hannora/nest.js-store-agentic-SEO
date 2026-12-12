@@ -172,11 +172,28 @@ export class productService {
       where: { slug },
       relations: { category: { parent: true } },
     });
-    if (!product) {
-      throw new NotFoundException('Product not found');
+    if (product) {
+      return this.formatProductWithSeo(product);
     }
 
-    return this.formatProductWithSeo(product);
+    const redirect = await this.seoService.findRedirectOrNull(slug);
+    if (redirect) {
+      const target = await this.ProductsRepo.findOne({
+        where: { slug: redirect.newSlug },
+        relations: { category: { parent: true } },
+      });
+      if (target) {
+        return {
+          redirected: true,
+          statusCode: redirect.statusCode,
+          oldSlug: slug,
+          newSlug: redirect.newSlug,
+          product: await this.formatProductWithSeo(target),
+        };
+      }
+    }
+
+    throw new NotFoundException('Product not found');
   }
 
   public async getProductReviews(id: number) {
@@ -211,7 +228,7 @@ export class productService {
   }
 
   public async create(createProductDTO: CreateProductDTO, userId: number) {
-    const { categoryId, slug, ...rest } = createProductDTO;
+    const { categoryId, slug, priceValidUntil, ...rest } = createProductDTO;
     let category: Category | null = null;
 
     if (categoryId !== undefined) {
@@ -227,6 +244,7 @@ export class productService {
 
     const newProduct = this.ProductsRepo.create({
       ...rest,
+      priceValidUntil: priceValidUntil ? new Date(priceValidUntil) : null,
       slug: resolvedSlug,
       category,
       creator: { id: userId } as User,
@@ -250,7 +268,7 @@ export class productService {
     }
     this.assertOwnershipOrAdmin(product, user);
 
-    const { categoryId, slug, ...rest } = UpdateProductDTO;
+    const { categoryId, slug, priceValidUntil, ...rest } = UpdateProductDTO;
     if (categoryId !== undefined) {
       const category = await this.categoryRepo.findOne({
         where: { id: categoryId },
@@ -261,12 +279,22 @@ export class productService {
       product.category = category;
     }
 
+    const previousSlug = product.slug;
+    let nextSlug: string | null = null;
     if (slug !== undefined) {
-      product.slug = await this.generateUniqueSlug(slug, id);
+      nextSlug = await this.generateUniqueSlug(slug, id);
+      product.slug = nextSlug;
     }
 
     Object.assign(product, rest);
+    if (priceValidUntil !== undefined) {
+      product.priceValidUntil = new Date(priceValidUntil);
+    }
+
     await this.ProductsRepo.save(product);
+    if (previousSlug && nextSlug && previousSlug !== nextSlug) {
+      await this.seoService.recordSlugRedirect(previousSlug, nextSlug);
+    }
     await invalidateCacheByPrefix('products:');
     return { message: 'object updated' };
   }

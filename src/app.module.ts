@@ -26,6 +26,7 @@ import { Category } from './categories/category.entity';
 import { UploadsModule } from './uploads/uploads.module';
 import { MailModule } from './mail/mail.module';
 import { SeoModule } from './seo/seo.module';
+import { SlugRedirect } from './seo/slug-redirect.entity';
 
 @Module({
   imports: [
@@ -69,6 +70,7 @@ import { SeoModule } from './seo/seo.module';
           OrderItem,
           Payment,
           Category,
+          SlugRedirect,
         ],
       }),
     }),

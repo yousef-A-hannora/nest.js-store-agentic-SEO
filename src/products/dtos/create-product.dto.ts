@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
+  IsDateString,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -11,11 +12,12 @@ import {
   IsPositive,
   IsString,
   Length,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
-import { ProductCondition } from '../../utils/enums';
+import { ProductCondition, SeoStatus } from '../../utils/enums';
 
 export class ProductImageDto {
   @IsString()
@@ -182,4 +184,53 @@ export class CreateProductDTO {
   @IsString()
   @MaxLength(500)
   ogImage?: string;
+
+  @IsOptional()
+  @IsEnum(SeoStatus)
+  seoStatus?: SeoStatus;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  seoScore?: number;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  seoAuditNotes?: string[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  targetLocale?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  targetCountry?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  highlights?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  useCases?: string[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(140)
+  h1Title?: string;
+
+  @IsOptional()
+  @IsDateString()
+  priceValidUntil?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsInt({ each: true })
+  relatedProductIds?: number[];
 }

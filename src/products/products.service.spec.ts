@@ -32,6 +32,8 @@ describe('productService', () => {
   let seoService: {
     buildProductSeoMetadata: jest.Mock;
     buildProductStructuredData: jest.Mock;
+    findRedirectOrNull: jest.Mock;
+    recordSlugRedirect: jest.Mock;
   };
   let invalidateSpy: jest.SpyInstance;
 
@@ -64,6 +66,8 @@ describe('productService', () => {
       buildProductStructuredData: jest.fn().mockReturnValue({
         product: { '@type': 'Product' },
       }),
+      findRedirectOrNull: jest.fn().mockResolvedValue(null),
+      recordSlugRedirect: jest.fn().mockResolvedValue(undefined),
     };
     invalidateSpy = jest
       .spyOn(redisUtils, 'invalidateCacheByPrefix')
@@ -131,7 +135,7 @@ describe('productService', () => {
     expect(product.seo).toBeDefined();
     expect(product.structuredData).toBeDefined();
 
-    const bySlug = await service.getOneBySlug('mouse');
+    const bySlug = (await service.getOneBySlug('mouse')) as { slug: string };
     expect(bySlug.slug).toBe('mouse');
     expect(seoService.buildProductSeoMetadata).toHaveBeenCalled();
 
@@ -139,6 +143,53 @@ describe('productService', () => {
     expect(reviews.productId).toBe(2);
     expect(reviews.averageRating).toBe(4.5);
     expect(reviews.reviews).toHaveLength(2);
+  });
+
+  it('follows slug redirect in getOneBySlug when old slug is requested', async () => {
+    productRepo.findOne
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 2, title: 'Mouse', slug: 'new-mouse' });
+    seoService.findRedirectOrNull.mockResolvedValueOnce({
+      oldSlug: 'old-mouse',
+      newSlug: 'new-mouse',
+      statusCode: 301,
+    });
+    reviewRepo.find.mockResolvedValue([]);
+
+    const result = (await service.getOneBySlug('old-mouse')) as {
+      redirected: boolean;
+      statusCode: number;
+      oldSlug: string;
+      newSlug: string;
+      product: { slug: string };
+    };
+    expect(result.redirected).toBe(true);
+    expect(result.statusCode).toBe(301);
+    expect(result.oldSlug).toBe('old-mouse');
+    expect(result.newSlug).toBe('new-mouse');
+    expect(result.product.slug).toBe('new-mouse');
+  });
+
+  it('records slug redirect when product slug is updated', async () => {
+    productRepo.findOne
+      .mockResolvedValueOnce({
+        id: 3,
+        title: 'Desk',
+        slug: 'old-desk',
+        creator: { id: 20 },
+      })
+      .mockResolvedValueOnce(null);
+
+    await service.Update({ slug: 'modern-desk' }, 3, {
+      Id: 20,
+      role: roles.TRADER,
+      profileCompleted: true,
+    });
+
+    expect(seoService.recordSlugRedirect).toHaveBeenCalledWith(
+      'old-desk',
+      'modern-desk',
+    );
   });
 
   it('generates clean unique slug without timestamp and suffixes collisions', async () => {
