@@ -10,6 +10,16 @@ import { User } from './Users/user.entity';
 import { AuthModule } from './auth/auth.module';
 import { auth } from './auth/auth.entity';
 import { APP_INTERCEPTOR } from '@nestjs/core';
+import { AddressesModule } from './addresses/addresses.module';
+import { Address } from './addresses/address.entity';
+import { CartModule } from './cart/cart.module';
+import { Cart } from './cart/cart.entity';
+import { CartItem } from './cart/cart-item.entity';
+import { OrdersModule } from './orders/orders.module';
+import { Order } from './orders/order.entity';
+import { OrderItem } from './orders/order-item.entity';
+import { PaymentsModule } from './payments/payments.module';
+import { Payment } from './payments/payment.entity';
 
 @Module({
   imports: [
@@ -17,6 +27,10 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
     productsModule,
     ReviewsModule,
     AuthModule,
+    AddressesModule,
+    CartModule,
+    OrdersModule,
+    PaymentsModule,
     ConfigModule.forRoot({
       envFilePath: '.env',
       isGlobal: true,
@@ -29,7 +43,19 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
       host: 'localhost',
       port: 5432,
       synchronize: true,
-      entities: [ProductEntity, Review, User, auth],
+      autoLoadEntities: true,
+      entities: [
+        ProductEntity,
+        Review,
+        User,
+        auth,
+        Address,
+        Cart,
+        CartItem,
+        Order,
+        OrderItem,
+        Payment,
+      ],
     }),
   ],
   providers: [

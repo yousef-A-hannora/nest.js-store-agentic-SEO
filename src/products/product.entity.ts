@@ -24,6 +24,9 @@ export class ProductEntity {
   @Column()
   price: number;
 
+  @Column({ type: 'int', default: 0 })
+  stock: number;
+
   @CreateDateColumn()
   createdAt: Date;
 
