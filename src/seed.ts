@@ -164,8 +164,35 @@ async function runSeed() {
     categoryBySlug.set(cat.slug, entity);
   }
 
-  // 3. Seed 8 Flagship Products (4 already optimized, 4 PENDING for the SEO Bot to optimize!)
-  const productSeeds = [
+  // 3. Seed 1,000 Products (16 bespoke flagship + 984 deterministic atelier variations)
+  interface SeedProduct {
+    title: string;
+    slug: string;
+    categorySlug: string;
+    price: number;
+    compareAtPrice: number | null;
+    stock: number;
+    sku: string;
+    gtin: string;
+    brand: string;
+    thumbnailUrl: string;
+    thumbnailAlt: string | null;
+    images: Array<{ url: string; alt: string }>;
+    shortDescription: string | null;
+    description: string;
+    specifications: Record<string, string>;
+    highlights: string[];
+    useCases: string[];
+    faqs: Array<{ question: string; answer: string }>;
+    metaTitle: string | null;
+    metaDescription: string | null;
+    focusKeyword: string | null;
+    keywords: string[];
+    seoStatus: SeoStatus;
+    seoScore: number | null;
+  }
+
+  const productSeeds: SeedProduct[] = [
     {
       title: 'Solis One Wireless Reference Speaker',
       slug: 'solis-one-wireless-reference-speaker',
@@ -443,14 +470,414 @@ async function runSeed() {
       seoStatus: SeoStatus.PENDING,
       seoScore: null,
     },
+    {
+      title: 'Stratum Belt-Drive Vinyl Turntable',
+      slug: 'stratum-belt-drive-vinyl-turntable',
+      categorySlug: 'audio-acoustics',
+      price: 1190,
+      compareAtPrice: 1320,
+      stock: 7,
+      sku: 'AUR-AUD-09',
+      gtin: '0890142001090',
+      brand: 'Aurelia Acoustics',
+      thumbnailUrl: '/uploads/products/prod-turntable.webp',
+      thumbnailAlt: null,
+      images: [{ url: '/uploads/products/prod-turntable.webp', alt: '' }],
+      shortDescription: null,
+      description:
+        'Precision belt-drive analog turntable featuring a damped plinth, carbon-fiber tonearm, and factory-aligned elliptical moving-magnet cartridge.',
+      specifications: { Drive: 'Belt-drive', Tonearm: 'Carbon-fiber' },
+      highlights: [],
+      useCases: [],
+      faqs: [],
+      metaTitle: null,
+      metaDescription: null,
+      focusKeyword: null,
+      keywords: [],
+      seoStatus: SeoStatus.PENDING,
+      seoScore: null,
+    },
+    {
+      title: 'Solstice Brushed Brass Floor Lamp',
+      slug: 'solstice-brushed-brass-floor-lamp',
+      categorySlug: 'architectural-lighting',
+      price: 640,
+      compareAtPrice: null,
+      stock: 13,
+      sku: 'AUR-LGT-10',
+      gtin: '0890142001106',
+      brand: 'Aurelia Atelier',
+      thumbnailUrl: '/uploads/products/prod-floor-lamp.webp',
+      thumbnailAlt: null,
+      images: [{ url: '/uploads/products/prod-floor-lamp.webp', alt: '' }],
+      shortDescription: null,
+      description:
+        'Slender brushed brass architectural reading lamp topped with a matte alabaster drum diffuser casting warm 2700K illumination.',
+      specifications: { Material: 'Brushed brass', Height: '1480 mm' },
+      highlights: [],
+      useCases: [],
+      faqs: [],
+      metaTitle: null,
+      metaDescription: null,
+      focusKeyword: null,
+      keywords: [],
+      seoStatus: SeoStatus.PENDING,
+      seoScore: null,
+    },
+    {
+      title: 'Lumen Architectural Wall Sconce',
+      slug: 'lumen-architectural-wall-sconce',
+      categorySlug: 'architectural-lighting',
+      price: 295,
+      compareAtPrice: 340,
+      stock: 19,
+      sku: 'AUR-LGT-11',
+      gtin: '0890142001113',
+      brand: 'Aurelia Atelier',
+      thumbnailUrl: '/uploads/products/prod-wall-sconce.webp',
+      thumbnailAlt: null,
+      images: [{ url: '/uploads/products/prod-wall-sconce.webp', alt: '' }],
+      shortDescription: null,
+      description:
+        'Hardwired satin brass wall sconce with a fluted warm parchment shade for soft indirect illumination.',
+      specifications: { Mount: 'Satin brass', Shade: 'Pleated parchment' },
+      highlights: [],
+      useCases: [],
+      faqs: [],
+      metaTitle: null,
+      metaDescription: null,
+      focusKeyword: null,
+      keywords: [],
+      seoStatus: SeoStatus.NEEDS_REVIEW,
+      seoScore: null,
+    },
+    {
+      title: 'Croma Dual-Boiler Espresso Machine',
+      slug: 'croma-dual-boiler-espresso-machine',
+      categorySlug: 'coffee-ritual',
+      price: 1450,
+      compareAtPrice: 1650,
+      stock: 5,
+      sku: 'AUR-RIT-12',
+      gtin: '0890142001120',
+      brand: 'Aurelia Atelier',
+      thumbnailUrl: '/uploads/products/prod-espresso.webp',
+      thumbnailAlt: null,
+      images: [{ url: '/uploads/products/prod-espresso.webp', alt: '' }],
+      shortDescription: null,
+      description:
+        'Commercial-grade stainless and matte obsidian dual-boiler espresso machine with rotary pump and PID stability.',
+      specifications: { Boilers: 'Dual stainless', Portafilter: '58mm' },
+      highlights: [],
+      useCases: [],
+      faqs: [],
+      metaTitle: null,
+      metaDescription: null,
+      focusKeyword: null,
+      keywords: [],
+      seoStatus: SeoStatus.PENDING,
+      seoScore: null,
+    },
+    {
+      title: 'Kuro Stoneware Espresso Cup Set',
+      slug: 'kuro-stoneware-espresso-cup-set',
+      categorySlug: 'coffee-ritual',
+      price: 74,
+      compareAtPrice: null,
+      stock: 38,
+      sku: 'AUR-RIT-13',
+      gtin: '0890142001137',
+      brand: 'Aurelia Atelier',
+      thumbnailUrl: '/uploads/products/prod-ceramic-mug.webp',
+      thumbnailAlt: 'Kuro stoneware espresso cup with rich golden crema',
+      images: [{ url: '/uploads/products/prod-ceramic-mug.webp', alt: 'Kuro ceramic espresso cup' }],
+      shortDescription:
+        'Thick-walled kiln-fired stoneware espresso cups crafted for heat retention and crema clarity.',
+      description:
+        'Thick-walled porcelain and stoneware espresso cups engineered to retain thermal stability and cradle dense golden crema.',
+      specifications: { Capacity: '90 ml (Pair)', Material: 'Vitrified stoneware' },
+      highlights: ['6mm thermal wall thickness', 'Curved interior base preserves crema'],
+      useCases: ['Morning espresso service'],
+      faqs: [],
+      metaTitle: 'Kuro Stoneware Espresso Cup Set (Pair) | Aurelia Atelier',
+      metaDescription:
+        'High-fired thick-walled stoneware espresso cups engineered to preserve crema and temperature. Sold as a matched pair.',
+      focusKeyword: 'stoneware espresso cup set',
+      keywords: ['espresso cups', 'stoneware coffee cup'],
+      seoStatus: SeoStatus.OPTIMIZED,
+      seoScore: 100,
+    },
+    {
+      title: 'Chronos 40mm Guilloché Chronograph',
+      slug: 'chronos-40mm-guilloche-chronograph',
+      categorySlug: 'horology',
+      price: 1850,
+      compareAtPrice: 2100,
+      stock: 4,
+      sku: 'AUR-HOR-14',
+      gtin: '0890142001144',
+      brand: 'Aurelia Horology',
+      thumbnailUrl: '/uploads/products/prod-chronograph.webp',
+      thumbnailAlt: null,
+      images: [{ url: '/uploads/products/prod-chronograph.webp', alt: '' }],
+      shortDescription: null,
+      description:
+        'Multi-register mechanical chronograph featuring a silver guilloché dial, gilt baton hands, and day-date subdials.',
+      specifications: { Diameter: '40 mm', Dial: 'Silver guilloché' },
+      highlights: [],
+      useCases: [],
+      faqs: [],
+      metaTitle: null,
+      metaDescription: null,
+      focusKeyword: null,
+      keywords: [],
+      seoStatus: SeoStatus.PENDING,
+      seoScore: null,
+    },
+    {
+      title: 'Scriptor Fluted Brass Fountain Pen',
+      slug: 'scriptor-fluted-brass-fountain-pen',
+      categorySlug: 'desk-architecture',
+      price: 195,
+      compareAtPrice: null,
+      stock: 25,
+      sku: 'AUR-DSK-15',
+      gtin: '0890142001151',
+      brand: 'Aurelia Atelier',
+      thumbnailUrl: '/uploads/products/prod-fountain-pen.webp',
+      thumbnailAlt: null,
+      images: [{ url: '/uploads/products/prod-fountain-pen.webp', alt: '' }],
+      shortDescription: null,
+      description:
+        'Machined from solid fluted brass with an engraved German Iridium-point medium nib for correspondence and sketching.',
+      specifications: { Barrel: 'Fluted brass', Nib: 'German Iridium M' },
+      highlights: [],
+      useCases: [],
+      faqs: [],
+      metaTitle: null,
+      metaDescription: null,
+      focusKeyword: null,
+      keywords: [],
+      seoStatus: SeoStatus.NEEDS_REVIEW,
+      seoScore: null,
+    },
+    {
+      title: 'Santal & Cedar Apothecary Reed Diffuser',
+      slug: 'santal-cedar-apothecary-reed-diffuser',
+      categorySlug: 'leather-home',
+      price: 110,
+      compareAtPrice: null,
+      stock: 32,
+      sku: 'AUR-HOM-16',
+      gtin: '0890142001168',
+      brand: 'Aurelia Atelier',
+      thumbnailUrl: '/uploads/products/prod-diffuser.webp',
+      thumbnailAlt: null,
+      images: [{ url: '/uploads/products/prod-diffuser.webp', alt: '' }],
+      shortDescription: null,
+      description:
+        'Slow-evaporating botanical room fragrance blending Australian sandalwood, Atlas cedar, and crushed cardamom.',
+      specifications: { Volume: '200 ml', Notes: 'Sandalwood, Cedar, Cardamom' },
+      highlights: [],
+      useCases: [],
+      faqs: [],
+      metaTitle: null,
+      metaDescription: null,
+      focusKeyword: null,
+      keywords: [],
+      seoStatus: SeoStatus.PENDING,
+      seoScore: null,
+    },
   ];
 
-  const savedProducts: ProductEntity[] = [];
+  // Append 984 deterministic catalog products (16 flagship + 984 generated = 1,000 products)
+  const SERIES_NAMES = [
+    'Aether', 'Calyx', 'Meridian', 'Vesper', 'Monolith', 'Solstice',
+    'Kuro', 'Verona', 'Nautilus', 'Obelisk', 'Lumen', 'Orbis',
+    'Tactile', 'Cadence', 'Atrium', 'Helios', 'Kanso', 'Sable',
+    'Forma', 'Valen', 'Arcadia', 'Prisma', 'Nordic', 'Serein',
+  ];
+  const FINISHES = [
+    'Obsidian Anodized', 'Brushed Brass', 'Honed Travertine', 'Smoked Walnut',
+    'Bead-Blasted Titanium', 'Alabaster Glass', 'Matte Onyx', 'Espresso Saddle Leather',
+    'Raw Bronze', 'Champagne Steel', 'Glazed Stoneware', 'Carrara Marble',
+  ];
+  const EDITIONS = ['I', 'II', 'III', 'IV', 'S', 'Pro', 'Studio', 'Reserve', 'Atelier'];
+  const CATEGORY_GENERATORS = [
+    {
+      categorySlug: 'audio-acoustics',
+      skuPrefix: 'AUD',
+      brand: 'Aurelia Acoustics',
+      minPrice: 290,
+      maxPrice: 2450,
+      images: ['/uploads/products/prod-speaker.webp', '/uploads/products/prod-headphones.webp', '/uploads/products/prod-turntable.webp'],
+      archetypes: ['Reference Speaker', 'Acoustic Monitor', 'Planar Headphones', 'Belt-Drive Turntable'],
+      keywords: ['architectural wireless speaker', 'reference studio monitor', 'audiophile planar headphones', 'precision belt-drive turntable'],
+    },
+    {
+      categorySlug: 'architectural-lighting',
+      skuPrefix: 'LGT',
+      brand: 'Aurelia Atelier',
+      minPrice: 180,
+      maxPrice: 1290,
+      images: ['/uploads/products/prod-lamp.webp', '/uploads/products/prod-floor-lamp.webp', '/uploads/products/prod-wall-sconce.webp'],
+      archetypes: ['Cordless Table Lamp', 'Architectural Floor Lamp', 'Sculptural Wall Sconce', 'Desk Luminaire'],
+      keywords: ['cordless alabaster table lamp', 'architectural brass floor lamp', 'minimalist wall sconce', 'circadian task luminaire'],
+    },
+    {
+      categorySlug: 'coffee-ritual',
+      skuPrefix: 'COF',
+      brand: 'Aurelia Atelier',
+      minPrice: 65,
+      maxPrice: 1890,
+      images: ['/uploads/products/prod-kettle.webp', '/uploads/products/prod-espresso.webp', '/uploads/products/prod-ceramic-mug.webp'],
+      archetypes: ['PID Pour-Over Kettle', 'Dual-Boiler Espresso', 'Stoneware Cup Set', 'Dosing Carafe'],
+      keywords: ['pid gooseneck pour over kettle', 'artisan home espresso machine', 'handmade stoneware coffee mug', 'specialty coffee ritual tools'],
+    },
+    {
+      categorySlug: 'horology',
+      skuPrefix: 'HOR',
+      brand: 'Aurelia Horology',
+      minPrice: 680,
+      maxPrice: 3850,
+      images: ['/uploads/products/prod-watch.webp', '/uploads/products/prod-chronograph.webp'],
+      archetypes: ['38mm Automatic Watch', '40mm Chronograph', 'Field Chronometer', 'GMT Dress Timepiece'],
+      keywords: ['titanium automatic dress watch', 'swiss mechanical chronograph watch', 'sapphire crystal dress timepiece', 'limited edition mechanical watch'],
+    },
+    {
+      categorySlug: 'desk-architecture',
+      skuPrefix: 'DSK',
+      brand: 'Aurelia Atelier',
+      minPrice: 95,
+      maxPrice: 640,
+      images: ['/uploads/products/prod-desk-tray.webp', '/uploads/products/prod-fountain-pen.webp'],
+      archetypes: ['Architectural Valet Tray', 'Machined Fountain Pen', 'Monolith Pen Rest', 'Modular Desk Anchor'],
+      keywords: ['travertine desk valet tray', 'machined brass fountain pen', 'minimalist workspace organizer', 'architectural desk accessory'],
+    },
+    {
+      categorySlug: 'leather-home',
+      skuPrefix: 'LTH',
+      brand: 'Aurelia Atelier',
+      minPrice: 85,
+      maxPrice: 1150,
+      images: ['/uploads/products/prod-tote.webp', '/uploads/products/prod-candle.webp', '/uploads/products/prod-diffuser.webp'],
+      archetypes: ['Weekender Tote', 'Botanical Candle', 'Reed Diffuser', 'Architectural Carryall'],
+      keywords: ['full grain leather weekender tote', 'hinoki wood botanical candle', 'sandalwood reed room diffuser', 'luxury vegetable tanned leather bag'],
+    },
+  ];
+
+  const GENERATED_COUNT = 984;
+  for (let i = 0; i < GENERATED_COUNT; i += 1) {
+    const id = 1017 + i;
+    const catIdx = i % CATEGORY_GENERATORS.length;
+    const tpl = CATEGORY_GENERATORS[catIdx];
+    const series = SERIES_NAMES[(i * 7 + catIdx * 3) % SERIES_NAMES.length];
+    const finish = FINISHES[(i * 5 + catIdx) % FINISHES.length];
+    const archIdx = (i * 3 + Math.floor(i / 6)) % tpl.archetypes.length;
+    const archetype = tpl.archetypes[archIdx];
+    const edition = EDITIONS[Math.floor(i / 18) % EDITIONS.length];
+    const imgUrl = tpl.images[(i + Math.floor(i / 12)) % tpl.images.length];
+
+    const title = `${series} ${finish} ${archetype} (${edition})`;
+    const slugBase = `${series}-${finish}-${archetype}`
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    const slug = `${slugBase}-${id}`;
+
+    const priceFactor = ((i * 37 + 13) % 100) / 100;
+    const price =
+      Math.round((tpl.minPrice + (tpl.maxPrice - tpl.minPrice) * priceFactor) / 5) * 5;
+    const compareAtPrice = i % 4 === 0 ? Math.round((price * 1.15) / 5) * 5 : null;
+    const stock = i % 20 === 19 ? 0 : 4 + ((i * 11) % 45);
+    const bucket = i % 20;
+    const seoStatus =
+      bucket <= 8
+        ? SeoStatus.OPTIMIZED
+        : bucket <= 15
+          ? SeoStatus.PENDING
+          : bucket <= 18
+            ? SeoStatus.NEEDS_REVIEW
+            : SeoStatus.LOCKED;
+
+    const isComplete =
+      seoStatus === SeoStatus.OPTIMIZED || seoStatus === SeoStatus.LOCKED;
+    const isNeedsReview = seoStatus === SeoStatus.NEEDS_REVIEW;
+    const focusKeyword = tpl.keywords[archIdx % tpl.keywords.length];
+    const description = `Architectural ${archetype.toLowerCase()} from the ${series} ${edition} series, finished in ${finish.toLowerCase()} for enduring daily poise.`;
+    const shortDescription = `${series} ${edition} ${archetype.toLowerCase()} crafted in ${finish.toLowerCase()} by ${tpl.brand}.`;
+    const rawMetaTitle = `${title} | ${tpl.brand}`;
+    const metaTitle = isComplete
+      ? rawMetaTitle.length > 70
+        ? `${title.slice(0, Math.max(18, 67 - tpl.brand.length)).trim()} | ${tpl.brand}`
+        : rawMetaTitle
+      : isNeedsReview
+        ? `${series} ${archetype}`.slice(0, 24)
+        : null;
+    const metaDescription = isComplete
+      ? `${description} Crafted in small batches by ${tpl.brand} with 2-year warranty.`.slice(0, 168)
+      : null;
+
+    productSeeds.push({
+      title,
+      slug,
+      categorySlug: tpl.categorySlug,
+      price,
+      compareAtPrice,
+      stock,
+      sku: `AUR-${tpl.skuPrefix}-${String(id).padStart(4, '0')}`,
+      gtin: `0890143${String(id).padStart(6, '0')}`,
+      brand: tpl.brand,
+      thumbnailUrl: imgUrl,
+      thumbnailAlt: isComplete || isNeedsReview ? `${title} studio view` : null,
+      images: [
+        {
+          url: imgUrl,
+          alt: isComplete || isNeedsReview ? `${title} front elevation` : '',
+        },
+      ],
+      shortDescription: isComplete || isNeedsReview ? shortDescription : null,
+      description,
+      specifications: {
+        Finish: finish,
+        Series: `${series} ${edition}`,
+      },
+      highlights: isComplete
+        ? [
+            `Hand-finished ${finish.toLowerCase()} silhouette from the ${series} studio line`,
+            `Backed by Aurelia 2-year atelier craftsmanship warranty`,
+          ]
+        : [],
+      useCases: isComplete
+        ? [`Design-led interiors & architectural spaces`]
+        : [],
+      faqs: isComplete
+        ? [
+            {
+              question: `What warranty applies to ${series} ${archetype}?`,
+              answer: `Every ${series} ${edition} piece includes Aurelia's 2-year craftsmanship coverage.`,
+            },
+          ]
+        : [],
+      metaTitle,
+      metaDescription,
+      focusKeyword: isComplete || isNeedsReview ? focusKeyword : null,
+      keywords: isComplete
+        ? [focusKeyword, finish.toLowerCase(), tpl.brand.toLowerCase()]
+        : [],
+      seoStatus,
+      seoScore: isComplete ? 100 : null,
+    });
+  }
+
+  const existingProducts = await productRepo.find({ select: ['id', 'slug'] });
+  const existingBySlug = new Map(existingProducts.map((p) => [p.slug, p]));
+  const toInsert: ProductEntity[] = [];
+
   for (const seed of productSeeds) {
-    let existing = await productRepo.findOne({ where: { slug: seed.slug } });
-    if (!existing) {
+    if (!existingBySlug.has(seed.slug)) {
       const category = categoryBySlug.get(seed.categorySlug) ?? null;
-      existing = await productRepo.save(
+      toInsert.push(
         productRepo.create({
           title: seed.title,
           slug: seed.slug,
@@ -479,7 +906,10 @@ async function runSeed() {
           seoStatus: seed.seoStatus,
           seoScore: seed.seoScore,
           seoLastOptimizedAt:
-            seed.seoStatus === SeoStatus.OPTIMIZED ? new Date() : null,
+            seed.seoStatus === SeoStatus.OPTIMIZED ||
+            seed.seoStatus === SeoStatus.LOCKED
+              ? new Date()
+              : null,
           targetLocale: 'en-US',
           targetCountry: 'US',
           h1Title: seed.title,
@@ -487,30 +917,41 @@ async function runSeed() {
           creator: adminUser,
         }),
       );
-      console.log(`Seeded product: ${existing.title} (${existing.seoStatus})`);
     }
-    savedProducts.push(existing);
+  }
+
+  const savedProducts: ProductEntity[] = [];
+  if (toInsert.length > 0) {
+    const inserted = await productRepo.save(toInsert, { chunk: 100 });
+    savedProducts.push(...inserted);
+    console.log(
+      `Seeded ${inserted.length} new products (catalog target: ${productSeeds.length}).`,
+    );
+  } else {
+    console.log(`Catalog already populated (${existingProducts.length} products found).`);
   }
 
   // 4. Seed sample reviews if none exist
   const reviewCount = await reviewRepo.count();
-  if (reviewCount === 0 && savedProducts[0]) {
+  const sampleProducts =
+    savedProducts.length > 0 ? savedProducts : existingProducts;
+  if (reviewCount === 0 && sampleProducts[0]) {
     await reviewRepo.save(
       reviewRepo.create({
         rating: 5,
         comment:
           'Warm, effortless soundstage that fills our loft. The solid brass volume ring feels extraordinary.',
-        product: savedProducts[0],
+        product: sampleProducts[0],
         user: customerUser,
       }),
     );
-    if (savedProducts[1]) {
+    if (sampleProducts[1]) {
       await reviewRepo.save(
         reviewRepo.create({
           rating: 5,
           comment:
             'Cordless alabaster glow and solid satin brass weight make this an instant dining table centerpiece.',
-          product: savedProducts[1],
+          product: sampleProducts[1],
           user: customerUser,
         }),
       );
