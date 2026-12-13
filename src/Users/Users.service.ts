@@ -1,8 +1,16 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Optional,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { CreateUserDto } from './DTOs/create-user-dto';
+import { AdminCreateUserDto } from './DTOs/admin-access.dto';
 import { User } from './user.entity';
+import { auth } from '../auth/auth.entity';
 import { DeepPartial, Repository } from 'typeorm';
 import { UpdateUserDTO } from './DTOs/update-user-dto';
 import { hashPassword } from '../utils/passwordHash';
@@ -11,12 +19,15 @@ import { roles } from '../utils/enums';
 export class UsersService {
   constructor(
     @InjectRepository(User) private readonly userRepository: Repository<User>,
+    @Optional()
+    @InjectRepository(auth)
+    private readonly authRepository?: Repository<auth>,
   ) {}
 
   public async getAll() {
     return await this.userRepository.find({
-      where: { isDeleted: false },
       relations: { product: true, review: true },
+      order: { createdAt: 'DESC' },
     });
   }
 
@@ -159,6 +170,90 @@ export class UsersService {
     }
     user.isDeleted = true;
     const saved = await this.userRepository.save(user);
+    if (this.authRepository) {
+      await this.authRepository.update(
+        { user: { id } },
+        { revoked: true },
+      );
+    }
     return { user: saved, alreadyDeleted: false };
+  }
+
+  public async adminCreateUser(dto: AdminCreateUserDto): Promise<User> {
+    const existing = await this.userRepository.findOneBy({
+      email: dto.email.trim().toLowerCase(),
+    });
+    if (existing) {
+      throw new HttpException('User email already exists', HttpStatus.CONFLICT);
+    }
+    const hashedPassword = await hashPassword(dto.password);
+    const created = this.userRepository.create({
+      email: dto.email.trim().toLowerCase(),
+      password: hashedPassword,
+      name: dto.name?.trim() || null,
+      phone: dto.phone?.trim() || null,
+      userType: dto.userType,
+      isAccountVerified: true,
+      profileCompleted: true,
+      isDeleted: false,
+    } as DeepPartial<User>);
+    return this.userRepository.save(created);
+  }
+
+  public async updateUserRole(
+    targetId: number,
+    newRole: roles,
+    actingAdminId: number,
+  ): Promise<User> {
+    if (targetId === actingAdminId && newRole !== roles.ADMIN) {
+      throw new ForbiddenException(
+        'You cannot demote your own Admin account',
+      );
+    }
+    const user = await this.userRepository.findOne({
+      where: { id: targetId },
+      relations: { product: true, review: true },
+    });
+    if (!user) {
+      throw new HttpException('User not found', HttpStatus.NOT_FOUND);
+    }
+    const changed = user.userType !== newRole;
+    user.userType = newRole;
+    const saved = await this.userRepository.save(user);
+    if (changed && this.authRepository) {
+      await this.authRepository.update(
+        { user: { id: targetId } },
+        { revoked: true },
+      );
+    }
+    return saved;
+  }
+
+  public async updateUserStatus(
+    targetId: number,
+    isActive: boolean,
+    actingAdminId: number,
+  ): Promise<User> {
+    if (targetId === actingAdminId && !isActive) {
+      throw new ForbiddenException(
+        'You cannot suspend your own Admin account',
+      );
+    }
+    const user = await this.userRepository.findOne({
+      where: { id: targetId },
+      relations: { product: true, review: true },
+    });
+    if (!user) {
+      throw new HttpException('User not found', HttpStatus.NOT_FOUND);
+    }
+    user.isDeleted = !isActive;
+    const saved = await this.userRepository.save(user);
+    if (!isActive && this.authRepository) {
+      await this.authRepository.update(
+        { user: { id: targetId } },
+        { revoked: true },
+      );
+    }
+    return saved;
   }
 }

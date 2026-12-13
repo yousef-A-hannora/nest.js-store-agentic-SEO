@@ -1,0 +1,32 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: aurelia-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-aurelia_admin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-AureliaDb_2026_Secure!}
+      POSTGRES_DB: ${DATABASE_NAME:-ecommerce_db}
+    ports:
+      - "5433:5432"
+    volumes:
+      - aurelia_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-aurelia_admin} -d ${DATABASE_NAME:-ecommerce_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: aurelia-redis
+    restart: unless-stopped
+    profiles: ["redis"]
+    ports:
+      - "6380:6379"
+    volumes:
+      - aurelia_redisdata:/data
+
+volumes:
+  aurelia_pgdata:
+  aurelia_redisdata:

@@ -62,7 +62,7 @@ export class AuthController {
     response.cookie('refreshtoken', refreshToken, {
       httpOnly: true,
       secure: this.configService.get('NODE_ENV') === 'production',
-      sameSite: 'strict',
+      sameSite: 'lax',
       maxAge: 30 * 24 * 60 * 60 * 1000,
     });
     return { accessToken: accessToken };
@@ -93,7 +93,7 @@ export class AuthController {
     res.cookie('refreshtoken', result.refreshToken, {
       httpOnly: true,
       secure: this.configService.get('NODE_ENV') === 'production',
-      sameSite: 'strict',
+      sameSite: 'lax',
       maxAge: 30 * 24 * 60 * 60 * 1000,
     });
 
@@ -142,7 +142,7 @@ export class AuthController {
     res.clearCookie('refreshtoken', {
       httpOnly: true,
       secure: this.configService.get('NODE_ENV') === 'production',
-      sameSite: 'strict',
+      sameSite: 'lax',
     });
 
     return { message: 'Logged out successfully' };
@@ -166,7 +166,7 @@ export class AuthController {
     res.clearCookie('refreshtoken', {
       httpOnly: true,
       secure: this.configService.get('NODE_ENV') === 'production',
-      sameSite: 'strict',
+      sameSite: 'lax',
     });
     return { message: 'Logged out successfully' };
   }
@@ -216,7 +216,7 @@ export class AuthController {
         response.cookie('refreshtoken', refreshToken, {
           httpOnly: true,
           secure: this.configService.get('NODE_ENV') === 'production',
-          sameSite: 'strict',
+          sameSite: 'lax',
           maxAge: 30 * 24 * 60 * 60 * 1000,
         });
         return { result: accessToken };

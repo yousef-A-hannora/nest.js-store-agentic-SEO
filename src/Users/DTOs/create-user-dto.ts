@@ -18,7 +18,7 @@ export class CreateUserDto {
 
   @IsOptional()
   @IsString()
-  @Length(2, 20)
+  @Length(2, 120)
   name?: string;
 
   @IsEmail()

@@ -27,7 +27,7 @@ export class User {
   @Column({ nullable: true })
   provider: string;
 
-  @Column({ type: 'varchar', length: 20, nullable: true })
+  @Column({ type: 'varchar', length: 120, nullable: true })
   name: string;
 
   @Column({ unique: true, nullable: false })

@@ -36,7 +36,7 @@ import { SeoAgentModule } from './seo-agent/seo-agent.module';
       envFilePath: '.env',
       isGlobal: true,
     }),
-    ThrottlerModule.forRoot([{ ttl: 60000, limit: 60 }]),
+    ThrottlerModule.forRoot([{ ttl: 60000, limit: 240 }]),
     MailModule,
     UsersModule,
     productsModule,

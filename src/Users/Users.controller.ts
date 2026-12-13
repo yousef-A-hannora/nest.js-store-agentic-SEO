@@ -3,11 +3,19 @@ import {
   Controller,
   Delete,
   Get,
+  Param,
+  ParseIntPipe,
   Patch,
+  Post,
   UseGuards,
 } from '@nestjs/common';
 import { UsersService } from './Users.service';
 import { UpdateUserDTO } from './DTOs/update-user-dto';
+import {
+  AdminCreateUserDto,
+  UpdateUserRoleDto,
+  UpdateUserStatusDto,
+} from './DTOs/admin-access.dto';
 import { authGuardJWT } from '../auth/guards/auth.guard';
 import { Roles } from '../auth/decorators/user-role.decorator';
 import { roles } from '../utils/enums';
@@ -26,6 +34,35 @@ export class UsersController {
   public async getAllUsers() {
     const users = await this.userService.getAll();
     return users;
+  }
+
+  @Roles(roles.ADMIN)
+  @UseGuards(authGuardJWT, rolesGuard)
+  @Post('/api/users/admin-create')
+  public async adminCreateUser(@Body() dto: AdminCreateUserDto) {
+    return this.userService.adminCreateUser(dto);
+  }
+
+  @Roles(roles.ADMIN)
+  @UseGuards(authGuardJWT, rolesGuard)
+  @Patch('/api/users/:id/role')
+  public async updateUserRole(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateUserRoleDto,
+    @currentUser() payload: JWTPayload,
+  ) {
+    return this.userService.updateUserRole(id, dto.userType, payload.Id);
+  }
+
+  @Roles(roles.ADMIN)
+  @UseGuards(authGuardJWT, rolesGuard)
+  @Patch('/api/users/:id/status')
+  public async updateUserStatus(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateUserStatusDto,
+    @currentUser() payload: JWTPayload,
+  ) {
+    return this.userService.updateUserStatus(id, dto.isActive, payload.Id);
   }
 
   /**

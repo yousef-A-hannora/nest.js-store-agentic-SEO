@@ -287,12 +287,13 @@ export class AuthService {
       profileCompleted: user.profileCompleted,
     };
 
-    const secret = this.configService.get<string>('JWT_SECRET'); // Default secret if not set
-    if (!secret) throw new Error('JWT secret messing');
-    const expiresIn: number =
+    const secret = this.configService.get<string>('JWT_SECRET');
+    if (!secret) throw new Error('JWT secret missing');
+    const minutes =
       Number(
         this.configService.get<string>('ACCESS_TOKEN_EXPIRATION_IN_MINUTES'),
-      ) || 15 * 60; // Default to 15 minutes if not set
+      ) || 15;
+    const expiresIn: number = minutes * 60;
 
     const accessToken = JWT.sign(payload, secret, { expiresIn });
 

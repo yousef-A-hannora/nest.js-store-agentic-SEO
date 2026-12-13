@@ -12,7 +12,14 @@ import { Order } from './orders/order.entity';
 import { OrderItem } from './orders/order-item.entity';
 import { Payment } from './payments/payment.entity';
 import { SlugRedirect } from './seo/slug-redirect.entity';
-import { ProductCondition, SeoStatus, roles } from './utils/enums';
+import {
+  OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
+  ProductCondition,
+  SeoStatus,
+  roles,
+} from './utils/enums';
 import { hashPassword } from './utils/passwordHash';
 
 async function runSeed() {
@@ -47,46 +54,70 @@ async function runSeed() {
   const categoryRepo = dataSource.getRepository(Category);
   const productRepo = dataSource.getRepository(ProductEntity);
   const reviewRepo = dataSource.getRepository(Review);
+  const orderRepo = dataSource.getRepository(Order);
+  const paymentRepo = dataSource.getRepository(Payment);
 
-  // 1. Seed Users (Admin, Trader, Customer)
+  // 1. Seed Users (Admin, Trader, Customers) — idempotent role & password sync
   const ensureUser = async (
     email: string,
     name: string,
     userType: roles,
     rawPassword: string,
+    phone: string,
   ) => {
-    const existing = await userRepo.findOne({ where: { email } });
-    if (existing) return existing;
     const password = await hashPassword(rawPassword);
+    const existing = await userRepo.findOne({ where: { email } });
+    if (existing) {
+      existing.name = name;
+      existing.userType = userType;
+      existing.password = password;
+      existing.phone = phone;
+      existing.isAccountVerified = true;
+      existing.profileCompleted = true;
+      existing.isDeleted = false;
+      return userRepo.save(existing);
+    }
     return userRepo.save(
       userRepo.create({
         email,
         name,
+        phone,
         userType,
         password,
         isAccountVerified: true,
         profileCompleted: true,
+        isDeleted: false,
       }),
     );
   };
 
   const adminUser = await ensureUser(
     'admin@aurelia.store',
-    'Aurelia Admin',
+    'Aurelia System Admin',
     roles.ADMIN,
     'AureliaAdmin123!',
+    '+1 212 555 0140',
   );
   await ensureUser(
     'trader@aurelia.store',
     'Atelier Merchandiser',
     roles.TRADER,
     'AureliaTrader123!',
+    '+1 212 555 0182',
   );
   const customerUser = await ensureUser(
     'customer@aurelia.store',
     'Julian Vance',
     roles.CUSTOMER,
     'AureliaClient123!',
+    '+45 33 14 28 90',
+  );
+  const secondCustomer = await ensureUser(
+    'tarek@aurelia.store',
+    'Tarek Al-Mansour',
+    roles.CUSTOMER,
+    'AureliaClient123!',
+    '+966 50 482 1900',
   );
 
   // 2. Seed Categories
@@ -933,32 +964,141 @@ async function runSeed() {
 
   // 4. Seed sample reviews if none exist
   const reviewCount = await reviewRepo.count();
-  const sampleProducts =
-    savedProducts.length > 0 ? savedProducts : existingProducts;
-  if (reviewCount === 0 && sampleProducts[0]) {
+  const fullProducts = await productRepo.find({
+    order: { id: 'ASC' },
+    take: 6,
+  });
+  if (reviewCount === 0 && fullProducts[0]) {
     await reviewRepo.save(
       reviewRepo.create({
         rating: 5,
         comment:
           'Warm, effortless soundstage that fills our loft. The solid brass volume ring feels extraordinary.',
-        product: sampleProducts[0],
+        product: fullProducts[0],
         user: customerUser,
       }),
     );
-    if (sampleProducts[1]) {
+    if (fullProducts[1]) {
       await reviewRepo.save(
         reviewRepo.create({
           rating: 5,
           comment:
             'Cordless alabaster glow and solid satin brass weight make this an instant dining table centerpiece.',
-          product: sampleProducts[1],
-          user: customerUser,
+          product: fullProducts[1],
+          user: secondCustomer,
         }),
       );
     }
   }
 
-  console.log('Aurelia seed completed successfully.');
+  // 5. Seed initial orders & payments if none exist
+  const existingOrdersCount = await orderRepo.count();
+  if (existingOrdersCount === 0 && fullProducts.length >= 4) {
+    const orderDefinitions = [
+      {
+        user: customerUser,
+        status: OrderStatus.DELIVERED,
+        paymentMethod: PaymentMethod.CARD,
+        paymentStatus: PaymentStatus.PAID,
+        txRef: 'AUR-LIVE-TX-1001',
+        address: {
+          recipientName: 'Julian Vance',
+          phone: '+45 33 14 28 90',
+          street: 'Bredgade 45',
+          city: 'Copenhagen',
+          state: null,
+          country: 'Denmark',
+          postalCode: '1260',
+        },
+        lines: [
+          { prod: fullProducts[0], qty: 1 },
+          { prod: fullProducts[1], qty: 2 },
+        ],
+      },
+      {
+        user: secondCustomer,
+        status: OrderStatus.SHIPPED,
+        paymentMethod: PaymentMethod.CARD,
+        paymentStatus: PaymentStatus.PAID,
+        txRef: 'AUR-LIVE-TX-1002',
+        address: {
+          recipientName: 'Tarek Al-Mansour',
+          phone: '+966 50 482 1900',
+          street: 'Olaya Boulevard 18',
+          city: 'Riyadh',
+          state: 'Riyadh',
+          country: 'Saudi Arabia',
+          postalCode: '12214',
+        },
+        lines: [{ prod: fullProducts[2], qty: 1 }],
+      },
+      {
+        user: secondCustomer,
+        status: OrderStatus.PROCESSING,
+        paymentMethod: PaymentMethod.CARD,
+        paymentStatus: PaymentStatus.PAID,
+        txRef: 'AUR-LIVE-TX-1003',
+        address: {
+          recipientName: 'Tarek Al-Mansour',
+          phone: '+966 50 482 1900',
+          street: 'Olaya Boulevard 18',
+          city: 'Riyadh',
+          state: 'Riyadh',
+          country: 'Saudi Arabia',
+          postalCode: '12214',
+        },
+        lines: [{ prod: fullProducts[3], qty: 1 }],
+      },
+    ];
+
+    for (const def of orderDefinitions) {
+      const totalAmount = def.lines.reduce(
+        (sum, l) => sum + Number(l.prod.price) * l.qty,
+        0,
+      );
+      const savedOrder = await orderRepo.save(
+        orderRepo.create({
+          user: def.user,
+          status: def.status,
+          totalAmount,
+          paymentMethod: def.paymentMethod,
+          paymentStatus: def.paymentStatus,
+          shippingAddress: def.address,
+          notes: null,
+          items: def.lines.map((l) => ({
+            product: l.prod,
+            productTitle: l.prod.title,
+            unitPrice: Number(l.prod.price),
+            quantity: l.qty,
+          })),
+        }),
+      );
+      await paymentRepo.save(
+        paymentRepo.create({
+          order: savedOrder,
+          user: def.user,
+          method: def.paymentMethod,
+          status: def.paymentStatus,
+          amount: totalAmount,
+          currency: 'USD',
+          transactionRef: def.txRef,
+          paidAt:
+            def.paymentStatus === PaymentStatus.PAID ? new Date() : null,
+        }),
+      );
+    }
+    console.log('Seeded 3 verified orders and payments.');
+  }
+
+  const [finalUsers, finalCats, finalProds, finalOrders] = await Promise.all([
+    userRepo.count(),
+    categoryRepo.count(),
+    productRepo.count(),
+    orderRepo.count(),
+  ]);
+  console.log(
+    `Aurelia seed completed: ${finalUsers} users, ${finalCats} categories, ${finalProds} products, ${finalOrders} orders.`,
+  );
   await dataSource.destroy();
 }
 
